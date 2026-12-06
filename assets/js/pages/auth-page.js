@@ -107,7 +107,7 @@ function renderMode() {
     ? "Start at level one and build a mental model that lasts."
     : "Pick up your roadmap exactly where you left it.";
   submitButton.textContent = signup ? "Create my account" : "Sign in";
-  switchText.textContent = signup ? "Already have an account?" : "New to AlgoVerse?";
+  switchText.textContent = signup ? "Already have an account?" : "New to EXIOMATE?";
   switchButton.textContent = signup ? "Sign in instead" : "Create an account";
   clearError();
 }

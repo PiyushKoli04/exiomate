@@ -192,7 +192,7 @@ export function initials(name) {
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  if (!parts.length) return "AL";
+  if (!parts.length) return "EX";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
@@ -208,7 +208,7 @@ export function avatarColor(name) {
 
 export function avatarMarkup(user, size = 40) {
   const label = initials(user?.displayName || user?.email || "Learner");
-  return `<span class="avatar" style="--avatar-size:${size}px;--avatar-bg:${avatarColor(user?.displayName || user?.email || "AlgoVerse")}">${escapeHTML(label)}${avatarImageMarkup(user?.photoURL)}</span>`;
+  return `<span class="avatar" style="--avatar-size:${size}px;--avatar-bg:${avatarColor(user?.displayName || user?.email || "EXIOMATE")}">${escapeHTML(label)}${avatarImageMarkup(user?.photoURL)}</span>`;
 }
 
 export function avatarImageMarkup(photoURL) {
@@ -269,6 +269,10 @@ export function setTheme(theme) {
   const preference = THEME_CHOICES.includes(theme) ? theme : "light";
   const effective = preference === "system" ? systemTheme() : preference;
   document.documentElement.dataset.theme = effective;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute("content", effective === "dark" ? "#131210" : "#f2eee6");
+  }
   try {
     localStorage.setItem(THEME_KEY, preference);
   } catch {

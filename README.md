@@ -1,12 +1,14 @@
-# AlgoVerse
+# EXIOMATE
 
-An interactive data structures and algorithms learning platform. Read a concept, edit real code, watch the matching structure execute step by step, solve LeetCode-style problems with progressive Companion hints, and track progress on a public profile with a LeetCode-style heatmap and streak.
+An interactive data structures and algorithms learning platform (**exiomate.syntaxsyndicate.co.in**). Read a concept, edit real code, watch the matching structure execute step by step, solve LeetCode-style problems with progressive Companion hints, and track progress on a public profile with a heatmap and streak.
 
 Everything runs as static files. There is no custom backend: persistence uses Firebase Authentication and Cloud Firestore only, and the app deploys to GitHub Pages as-is.
 
 ## Features
 
 - 16-level DSA roadmap from execution flow to advanced structures, with 36 problems and editable Python starter code.
+- Study → Hands-on → Practice lesson flow with a persistent stepper and sticky action bar.
+- Mobile-first responsive experience across all pages, including bottom navigation and a tabbed mobile practice workspace.
 - Email/password and Google sign-in, with Google profile photos, password reset, and persistent sessions.
 - JS-driven execution trace with play, pause, step forward/back, reset, and speed controls.
 - Visualizers for arrays, linked lists, stacks, queues, searching, sorting, hashing, trees, heaps, graphs, recursion, DP, bit manipulation, and flow.
@@ -16,6 +18,7 @@ Everything runs as static files. There is no custom backend: persistence uses Fi
 - Progress page with heatmap ranges, topic mastery, difficulty breakdown, accuracy, badges, and recent solves.
 - Public read-only profile page (`profile.html?u=<uid>` or `profile.html?user=<username>`) gated by a per-user public flag.
 - Settings for profile, username, theme, privacy, Companion timing, password reset, sync, export, and reset.
+- Automated SEO pipeline (`robots.txt`, `sitemap.xml`, Open Graph, Twitter cards, JSON-LD, and `.github/workflows/seo.yml`).
 - Light and dark themes, with a system-preference option, driven entirely by CSS custom properties.
 
 ## Quick start (local demo mode)
@@ -25,7 +28,6 @@ When `firebase/firebase-config.js` still contains placeholder values, the app ru
 ES modules cannot be loaded from `file://`, so serve the folder:
 
 ```bash
-cd algoverse
 npx serve .
 # or
 python -m http.server 8000
@@ -52,8 +54,8 @@ export const firebaseConfig = {
 };
 ```
 
-6. Publish the Firestore security rules from `firestore.rules`.
-7. If you deploy to GitHub Pages, add your Pages domain (for example `yourname.github.io`) under **Authentication > Settings > Authorized domains**. Google sign-in uses the same domain allowlist; `localhost` is authorized by default for local development.
+6. Publish the Firestore security rules from `firestore.rules` and indexes from `firestore.indexes.json`.
+7. Add your Pages / custom domain (`exiomate.syntaxsyndicate.co.in`) under **Authentication > Settings > Authorized domains**. Google sign-in uses the same domain allowlist; `localhost` is authorized by default for local development.
 
 The config is intentionally public: access control lives in Firestore rules, not in hidden keys.
 
@@ -73,7 +75,7 @@ users/{uid}
   displayName, photoURL (Google avatar), username, bio, public, createdAt, updatedAt
   heatmap: { "YYYY-MM-DD": actions }
   totalSolved, solvedByDifficulty, currentStreak, longestStreak
-  lastActiveDate, companionHints
+  lastActiveDate, companionHints, lessonProgress
 
 users/{uid}/solved/{problemId}
   problemId, topicId, title, difficulty, language, status
@@ -95,66 +97,75 @@ Only the latest record per problem is kept in `solved/{problemId}`; `attempts` c
 - Queue entries are deduplicated per profile / problem / month and replayed on the next load so offline changes are never visually lost.
 - `syncNow()` is exposed in Settings; the header shows a sync dot when a queue is pending.
 
-## GitHub Pages deployment
+## GitHub Pages deployment & SEO automation
 
-1. Commit the `algoverse/` folder to a repository (or make it the repository root).
-2. Push to `main`.
-3. In GitHub, open **Settings > Pages** and deploy from the `main` branch, root folder or `/docs`.
-4. Keep all asset and script paths relative. The app is already written for subpath hosting such as `https://<user>.github.io/<repo>/`.
-5. `.nojekyll` is included so files and folders beginning with underscores are served untouched.
-6. No build step is required.
+1. Push to `main`. `CNAME` (`exiomate.syntaxsyndicate.co.in`) and `.nojekyll` keep custom-domain routing and underscore-prefixed assets working cleanly.
+2. In GitHub, open **Settings > Pages** and deploy from the `main` branch root.
+3. `.github/workflows/seo.yml` runs on pushes, PRs, and weekly schedules to validate HTML meta tags, canonicals, JSON-LD structured data, internal links, `robots.txt`, and `sitemap.xml` (automatically refreshing `sitemap.xml` on `main` when public pages change).
 
-Public profile URLs follow the same subpath:
+Public profile URLs follow the same root domain:
 
 ```text
-https://<user>.github.io/<repo>/profile.html?u=<uid>
-https://<user>.github.io/<repo>/profile.html?user=<username>
+https://exiomate.syntaxsyndicate.co.in/profile.html?u=<uid>
+https://exiomate.syntaxsyndicate.co.in/profile.html?user=<username>
 ```
 
 ## Testing
 
-The interpreter and static problem content have a Node test harness:
+The interpreter, static problem content, Firestore query audit, and SEO validator run in Node:
 
 ```bash
-cd algoverse
 node scripts_test.mjs
+node scripts_query_audit.mjs
+node scripts_seo.mjs --check
 ```
 
-It executes every reference solution against its tests and runs every topic demo through the interpreter, reporting event counts and outputs.
+To regenerate `sitemap.xml` and `robots.txt` after adding public HTML pages:
+
+```bash
+node scripts_seo.mjs --generate
+```
 
 For a quick syntax check of modified ES modules:
 
 ```bash
-node --check assets/js/pages/progress.js
-node --check assets/js/pages/profile.js
-node --check assets/js/pages/settings.js
+node --check assets/js/app.js
+node --check assets/js/pages/practice.js
+node --check assets/js/pages/topic.js
 ```
 
 ## Project structure
 
 ```text
-algoverse/
-  index.html            landing page
-  auth.html             sign in / sign up / password reset
-  dashboard.html        overview: streak, roadmap, heatmap, plan
-  roadmap.html          16-level topic tree
-  topic.html            concept explanation + visualizer + demo code
-  practice.html         problem workspace, tests, Companion
-  progress.html         heatmap history, mastery, badges
-  profile.html          public / owner profile
-  settings.html         profile, theme, privacy, account, data
-  assets/css/           base tokens, page styles, visualizer styles
-  assets/js/            shared UI utilities, editor, heatmap, pages/
-  core/                 execution trace, session, interpreter, history
-  engines/              one renderer per visualizer family
-  companion/            idle tracker, hint engine, preview renderer
-  data/                 topics, problems, demo programs
-  firebase/             public config, auth helpers, local-first store
-  firestore.rules       security rules to publish in Firebase
+exiomate/
+  index.html                  landing page
+  auth.html                   sign in / sign up / password reset
+  dashboard.html              overview: streak, roadmap, heatmap, plan
+  roadmap.html                16-level topic tree
+  topic.html                  Study -> Hands-on -> Practice lesson stepper
+  practice.html               problem workspace, tests, visualizer, Companion
+  progress.html               heatmap history, mastery, badges
+  profile.html                public / owner profile
+  settings.html               profile, theme, privacy, account, data
+  robots.txt                  crawler rules and sitemap pointer
+  sitemap.xml                 auto-generated XML sitemap
+  manifest.webmanifest        PWA / mobile home-screen web manifest
+  .github/workflows/seo.yml   GitHub Actions SEO audit & sitemap workflow
+  assets/css/                 base tokens, page styles, visualizer styles
+  assets/images/              Open Graph & app icons
+  assets/js/                  shared UI utilities, editor, heatmap, pages/
+  core/                       execution trace, session, interpreter, history
+  engines/                    one renderer per visualizer family
+  companion/                  idle tracker, hint engine, preview renderer
+  data/                       catalog, tracks, topics, problems, demos
+  docs/                       build prompt & architecture docs
+  firebase/                   public config, auth helpers, local-first store
+  firestore.rules             security rules to publish in Firebase
+  firestore.indexes.json      composite index definitions
 ```
 
 ## Notes
 
-- Python execution is a browser-side interpreter that emits the universal event trace. Python/Java/C runtime execution through Pyodide, CheerpJ, or WASM is a future phase behind the same event vocabulary.
-- Theme choice can be Light, Dark, or System; the effective theme is applied through `data-theme` on `<html>`.
-- Demo mode is selected automatically when the Firebase config still contains placeholders. To force it on a configured build, set `localStorage.setItem("algoverse:force-demo", "yes")`.
+- Python execution is a browser-side interpreter that emits the universal event trace. Additional tracks and runtimes are tracked in `docs/MULTI_TRACK_BUILD_PROMPT.md`.
+- Theme choice can be Light, Dark, or System; the effective theme is applied through `data-theme` on `<html>` (alongside dynamic `<meta name="theme-color">`).
+- Demo mode can be forced on a configured build via `localStorage.setItem("algoverse:force-demo", "yes")`. Existing `algoverse:*` `localStorage` keys are preserved so returning learners never lose local progress.

@@ -1,1 +1,12 @@
-﻿{"name":"algoverse","private":true,"type":"module","description":"Interactive DSA visualizer and practice platform"}
+{
+  "name": "exiomate",
+  "private": true,
+  "type": "module",
+  "description": "EXIOMATE — Interactive visual DSA and coding practice platform",
+  "scripts": {
+    "test": "node scripts_test.mjs",
+    "audit:queries": "node scripts_query_audit.mjs",
+    "seo:check": "node scripts_seo.mjs --check",
+    "seo:build": "node scripts_seo.mjs --generate"
+  }
+}

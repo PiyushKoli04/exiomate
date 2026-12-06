@@ -77,7 +77,7 @@ function initSettings({ user, profile: bootProfile, demo }) {
       try {
         await updateDisplayName(name);
       } catch (error) {
-        console.warn("AlgoVerse: auth display name update deferred.", error);
+        console.warn("EXIOMATE: auth display name update deferred.", error);
       }
       profile = await saveProfile({ displayName: name, bio: bioInput.value.trim() });
       paintProfile();
@@ -183,7 +183,7 @@ function initSettings({ user, profile: bootProfile, demo }) {
       toast("Nothing to export yet.", "info");
       return;
     }
-    downloadJSON(`algoverse-${profile.username || "progress"}.json`, data);
+    downloadJSON(`exiomate-${profile.username || "progress"}.json`, data);
     toast("Progress exported.", "success");
   });
 
@@ -221,7 +221,7 @@ function initSettings({ user, profile: bootProfile, demo }) {
     usernameInput.value = profile.username || "";
     bioInput.value = profile.bio || "";
     shareInput.value = profileShareUrl();
-    document.title = `Settings — AlgoVerse`;
+    document.title = `Settings — EXIOMATE`;
   }
 
   function paintPrivacy() {

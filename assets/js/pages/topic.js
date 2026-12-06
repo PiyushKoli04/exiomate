@@ -69,8 +69,8 @@ function initTopic() {
   let selectedDemo = topic.demos?.[0] || null;
   let demoRunning = false;
 
-  document.title = `${topic.title} — Lesson · AlgoVerse`;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", `${topic.tagline} Learn ${topic.title} with short study cards, a live visualizer, and verified practice problems in AlgoVerse.`);
+  document.title = `${topic.title} — Lesson · EXIOMATE`;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", `${topic.tagline} Learn ${topic.title} with short study cards, a live visualizer, and verified practice problems in EXIOMATE.`);
 
   const levelBadge = $("#topic-level-badge");
   levelBadge.style.setProperty("--level-color", level.color);
@@ -88,7 +88,7 @@ function initTopic() {
     $("#mode-legend-items").innerHTML = modeLegendMarkup();
   }
 
-  saveLessonCurrent(topic.id, selectedId).catch((error) => console.warn("AlgoVerse: could not save lesson position.", error));
+  saveLessonCurrent(topic.id, selectedId).catch((error) => console.warn("EXIOMATE: could not save lesson position.", error));
   state = getLessonState(topic);
   history.replaceState({}, "", urlForStep(selectedId));
 
@@ -291,12 +291,12 @@ function initTopic() {
   function bindActions() {
     $("#lesson-primary").addEventListener("click", () => {
       handlePrimary().catch((error) => {
-        console.warn("AlgoVerse: lesson action failed.", error);
+        console.warn("EXIOMATE: lesson action failed.", error);
         toast("That action could not finish. Please try again.", "warn");
       });
     });
     $("#lesson-back").addEventListener("click", () => {
-      handleBack().catch((error) => console.warn("AlgoVerse: lesson back failed.", error));
+      handleBack().catch((error) => console.warn("EXIOMATE: lesson back failed.", error));
     });
   }
 
@@ -419,138 +419,138 @@ function initTopic() {
                 renderChrome();
                 bindStepper();
               })
-              .catch((error) => console.warn("AlgoVerse: could not mark the hands-on step complete.", error));
-          }
+              .catch((error) => console.warn("EXIOMATE: could not mark the hands-on step complete.", error));
+    }
         }
-      },
+},
     });
-    controls = mountVizControls({ container: $("#demo-controls"), session });
-    $("#demo-runtime").textContent = "Ready";
+controls = mountVizControls({ container: $("#demo-controls"), session });
+$("#demo-runtime").textContent = "Ready";
 
-    $("#demo-tabs").innerHTML = demos
-      .map(
-        (item, index) =>
-          `<button class="segment${index === 0 ? " is-active" : ""}" type="button" role="tab" aria-selected="${index === 0}" data-demo-index="${index}">${escapeHTML(item.title)}</button>`
-      )
-      .join("");
+$("#demo-tabs").innerHTML = demos
+  .map(
+    (item, index) =>
+      `<button class="segment${index === 0 ? " is-active" : ""}" type="button" role="tab" aria-selected="${index === 0}" data-demo-index="${index}">${escapeHTML(item.title)}</button>`
+  )
+  .join("");
 
-    const runButton = $("#demo-run");
-    const copyButton = $("#demo-copy");
-    const resetButton = $("#demo-reset");
-    const output = $("#demo-output");
-    const editorHost = $("#demo-editor");
-    editorHost.innerHTML = '<div class="editor-fallback-note">Loading the editor…</div>';
-    runButton.disabled = true;
+const runButton = $("#demo-run");
+const copyButton = $("#demo-copy");
+const resetButton = $("#demo-reset");
+const output = $("#demo-output");
+const editorHost = $("#demo-editor");
+editorHost.innerHTML = '<div class="editor-fallback-note">Loading the editor…</div>';
+runButton.disabled = true;
 
-    function setOutput(lines) {
-      output.innerHTML = lines
-        .map((line) => {
-          const tone = line.tone ? ` ${line.tone}` : "";
-          return `<div class="out-line${tone}">${escapeHTML(line.text)}</div>`;
-        })
-        .join("");
-    }
+function setOutput(lines) {
+  output.innerHTML = lines
+    .map((line) => {
+      const tone = line.tone ? ` ${line.tone}` : "";
+      return `<div class="out-line${tone}">${escapeHTML(line.text)}</div>`;
+    })
+    .join("");
+}
 
-    function resetVisualState(message) {
-      session.reset();
-      editor?.highlightLine(0);
-      $("#demo-runtime").textContent = "Ready";
-      setOutput([{ text: message || "Press “Run demo” to generate a trace.", tone: "out-muted" }]);
-    }
+function resetVisualState(message) {
+  session.reset();
+  editor?.highlightLine(0);
+  $("#demo-runtime").textContent = "Ready";
+  setOutput([{ text: message || "Press “Run demo” to generate a trace.", tone: "out-muted" }]);
+}
 
-    function selectDemo(index) {
-      const item = demos[index];
-      if (!item) return;
-      selectedDemo = item;
-      $$("#demo-tabs [data-demo-index]").forEach((button) => {
-        const active = Number(button.dataset.demoIndex) === index;
-        button.classList.toggle("is-active", active);
-        button.setAttribute("aria-selected", String(active));
-      });
-      showDemoMeta(item);
-      if (editor) editor.setValue(item.code);
-      resetVisualState("Demo loaded. Run it when you are ready.");
-    }
+function selectDemo(index) {
+  const item = demos[index];
+  if (!item) return;
+  selectedDemo = item;
+  $$("#demo-tabs [data-demo-index]").forEach((button) => {
+    const active = Number(button.dataset.demoIndex) === index;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  showDemoMeta(item);
+  if (editor) editor.setValue(item.code);
+  resetVisualState("Demo loaded. Run it when you are ready.");
+}
 
-    async function runDemo() {
-      if (demoRunning || !editor) {
-        if (!editor) toast("The editor is still loading.", "info");
-        return;
-      }
-      demoRunning = true;
-      runButton.disabled = true;
-      $("#lesson-primary").disabled = true;
-      $("#demo-runtime").textContent = "Tracing…";
-      setOutput([{ text: "Interpreting your code…", tone: "out-muted" }]);
-      try {
-        const result = await session.runPython(editor.getValue(), {
-          autoPlay: true,
-          maxEvents: 1400,
-          maxSteps: 60000,
-        });
-        if (!result) return;
-        const lines = [];
-        const stdout = String(result.output || "").trim();
-        if (stdout) stdout.split("\n").forEach((line) => lines.push({ text: line }));
-        if (!result.ok) {
-          const error = result.error || {};
-          const kind = error.kind === "parse" ? "SyntaxError" : "RuntimeError";
-          lines.push({ text: `${kind}${error.line ? ` (line ${error.line})` : ""}: ${error.message || "Execution failed."}`, tone: "out-error" });
-          $("#demo-runtime").textContent = "Error";
-          editor?.highlightLine(error.line || 0);
-        } else {
-          if (!stdout) lines.push({ text: "Trace ready — use the controls to step through the state changes.", tone: "out-muted" });
-          const total = session.events.length;
-          lines.push({ text: `${plural(total, "event")} captured${result.truncated ? " · trace truncated" : ""}`, tone: "out-muted" });
-          $("#demo-runtime").textContent = total ? `${total} events` : "No events";
-        }
-        setOutput(lines);
-      } catch (error) {
-        setOutput([{ text: error?.message || "The demo could not run.", tone: "out-error" }]);
-        $("#demo-runtime").textContent = "Error";
-      } finally {
-        demoRunning = false;
-        runButton.disabled = false;
-        $("#lesson-primary").disabled = false;
-      }
-    }
-
-    $$("#demo-tabs [data-demo-index]").forEach((button) => {
-      button.addEventListener("click", () => selectDemo(Number(button.dataset.demoIndex)));
+async function runDemo() {
+  if (demoRunning || !editor) {
+    if (!editor) toast("The editor is still loading.", "info");
+    return;
+  }
+  demoRunning = true;
+  runButton.disabled = true;
+  $("#lesson-primary").disabled = true;
+  $("#demo-runtime").textContent = "Tracing…";
+  setOutput([{ text: "Interpreting your code…", tone: "out-muted" }]);
+  try {
+    const result = await session.runPython(editor.getValue(), {
+      autoPlay: true,
+      maxEvents: 1400,
+      maxSteps: 60000,
     });
-
-    editor = await createCodeEditor({
-      parent: editorHost,
-      value: selectedDemo.code,
-      theme: currentTheme(),
-      onRun: runDemo,
-    });
+    if (!result) return;
+    const lines = [];
+    const stdout = String(result.output || "").trim();
+    if (stdout) stdout.split("\n").forEach((line) => lines.push({ text: line }));
+    if (!result.ok) {
+      const error = result.error || {};
+      const kind = error.kind === "parse" ? "SyntaxError" : "RuntimeError";
+      lines.push({ text: `${kind}${error.line ? ` (line ${error.line})` : ""}: ${error.message || "Execution failed."}`, tone: "out-error" });
+      $("#demo-runtime").textContent = "Error";
+      editor?.highlightLine(error.line || 0);
+    } else {
+      if (!stdout) lines.push({ text: "Trace ready — use the controls to step through the state changes.", tone: "out-muted" });
+      const total = session.events.length;
+      lines.push({ text: `${plural(total, "event")} captured${result.truncated ? " · trace truncated" : ""}`, tone: "out-muted" });
+      $("#demo-runtime").textContent = total ? `${total} events` : "No events";
+    }
+    setOutput(lines);
+  } catch (error) {
+    setOutput([{ text: error?.message || "The demo could not run.", tone: "out-error" }]);
+    $("#demo-runtime").textContent = "Error";
+  } finally {
+    demoRunning = false;
     runButton.disabled = false;
-    showDemoMeta(selectedDemo);
+    $("#lesson-primary").disabled = false;
+  }
+}
 
-    function showDemoMeta(item) {
-      const index = Math.max(0, demos.indexOf(item));
-      $("#demo-title").textContent = item.title;
-      $("#demo-note").textContent = item.note;
-      $("#demo-file").textContent = `demo-${topic.id}-${index + 1}.py`;
-    }
+$$("#demo-tabs [data-demo-index]").forEach((button) => {
+  button.addEventListener("click", () => selectDemo(Number(button.dataset.demoIndex)));
+});
 
-    runButton.addEventListener("click", runDemo);
-    resetButton.addEventListener("click", () => {
-      if (editor) editor.setValue(selectedDemo.code);
-      resetVisualState("Demo restored. Run it again when you are ready.");
-    });
-    copyButton.addEventListener("click", async () => {
-      if (!editor) return;
-      const ok = await copyText(editor.getValue());
-      toast(ok ? "Demo code copied." : "Could not copy the code.", ok ? "success" : "error");
-    });
+editor = await createCodeEditor({
+  parent: editorHost,
+  value: selectedDemo.code,
+  theme: currentTheme(),
+  onRun: runDemo,
+});
+runButton.disabled = false;
+showDemoMeta(selectedDemo);
 
-    window.addEventListener("beforeunload", () => {
-      controls?.destroy();
-      session?.destroy();
-      editor?.destroy();
-    });
+function showDemoMeta(item) {
+  const index = Math.max(0, demos.indexOf(item));
+  $("#demo-title").textContent = item.title;
+  $("#demo-note").textContent = item.note;
+  $("#demo-file").textContent = `demo-${topic.id}-${index + 1}.py`;
+}
+
+runButton.addEventListener("click", runDemo);
+resetButton.addEventListener("click", () => {
+  if (editor) editor.setValue(selectedDemo.code);
+  resetVisualState("Demo restored. Run it again when you are ready.");
+});
+copyButton.addEventListener("click", async () => {
+  if (!editor) return;
+  const ok = await copyText(editor.getValue());
+  toast(ok ? "Demo code copied." : "Could not copy the code.", ok ? "success" : "error");
+});
+
+window.addEventListener("beforeunload", () => {
+  controls?.destroy();
+  session?.destroy();
+  editor?.destroy();
+});
   }
 
 }

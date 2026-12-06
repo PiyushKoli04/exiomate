@@ -158,12 +158,14 @@
 }
 
 @keyframes ghost-pulse {
+
   0%,
   100% {
     outline: 2px dashed var(--accent);
     outline-offset: 3px;
     filter: saturate(1);
   }
+
   50% {
     outline: 2px dashed var(--accent);
     outline-offset: 5px;
@@ -358,9 +360,11 @@
   0% {
     transform: translateY(-3px) scale(1);
   }
+
   50% {
     transform: translateY(-9px) scale(1.06);
   }
+
   100% {
     transform: translateY(-3px) scale(1);
   }
@@ -478,9 +482,11 @@
   0% {
     transform: translateY(0);
   }
+
   45% {
     transform: translateY(-8px);
   }
+
   100% {
     transform: translateY(0);
   }
@@ -587,6 +593,7 @@
     opacity: 0;
     transform: translateY(-14px) scale(0.97);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -732,6 +739,7 @@
     opacity: 0.35;
     transform: translateX(-12px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -2242,9 +2250,51 @@
 }
 
 @media (max-width: 640px) {
+  .viz-engine-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
   .viz-engine-body {
     padding: 14px 12px;
-    min-height: 220px;
+    min-height: 210px;
+    overflow-x: auto;
+  }
+
+  .viz-controls {
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .viz-controls .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .viz-controls .icon-btn.primary {
+    width: 40px;
+    height: 40px;
+  }
+
+  .viz-progress {
+    order: 10;
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .viz-progress input[type="range"] {
+    height: 24px;
+  }
+
+  .viz-counter {
+    margin-left: auto;
+  }
+
+  .viz-description {
+    white-space: normal;
+    line-height: 1.45;
+    padding: 4px 12px 10px;
   }
 
   .heat-week {
@@ -2266,7 +2316,11 @@
   }
 
   .cm-host {
-    height: 300px;
+    height: 290px;
+  }
+
+  .code-fallback textarea {
+    font-size: 16px;
   }
 
   .array-cell {
@@ -2283,7 +2337,7 @@
     position: fixed;
     left: 14px;
     right: 14px;
-    bottom: 14px;
+    bottom: calc(82px + env(safe-area-inset-bottom));
     top: auto;
     width: auto;
   }

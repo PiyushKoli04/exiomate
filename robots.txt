@@ -1,0 +1,16 @@
+# EXIOMATE Robots Policy
+User-agent: *
+Allow: /
+Allow: /assets/
+
+# Keep internal application scripts and data helpers out of crawl budget
+Disallow: /core/
+Disallow: /companion/
+Disallow: /data/
+Disallow: /docs/
+Disallow: /engines/
+Disallow: /firebase/
+Disallow: /functions/
+Disallow: /scripts_
+
+Sitemap: https://exiomate.syntaxsyndicate.co.in/sitemap.xml

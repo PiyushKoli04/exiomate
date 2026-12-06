@@ -211,7 +211,7 @@ function scheduleFlush(delay = 5000) {
   if (isDemoMode() || !active.user) return;
   clearTimeout(active.flushTimer);
   active.flushTimer = setTimeout(() => {
-    flushQueue().catch(() => {});
+    flushQueue().catch(() => { });
   }, delay);
 }
 
@@ -509,7 +509,7 @@ async function mergeRemote() {
     }
     persistStore();
   } catch (error) {
-    console.warn("AlgoVerse: running from local cache because cloud sync is unavailable.", error);
+    console.warn("EXIOMATE: running from local cache because cloud sync is unavailable.", error);
   }
 }
 
@@ -527,7 +527,7 @@ export async function loadUserData(user) {
           try {
             await ensureUsername();
           } catch (error) {
-            console.warn("AlgoVerse: username reservation deferred.", error);
+            console.warn("EXIOMATE: username reservation deferred.", error);
           }
           active.hydrated = true;
           await flushQueue();
@@ -619,25 +619,25 @@ export function recordAttempt(problem, { language = "python", runtimeMs = null }
   const existing = active.store.solved[problemId];
   const record = existing
     ? {
-        ...existing,
-        language,
-        status: isSolvedRecord(existing) ? "solved" : "attempted",
-        attempts: (Number(existing.attempts) || 0) + 1,
-        firstAttemptAt: existing.firstAttemptAt || existing.firstSolvedAt || existing.solvedAt || attemptedAt,
-        lastAttemptAt: attemptedAt,
-      }
+      ...existing,
+      language,
+      status: isSolvedRecord(existing) ? "solved" : "attempted",
+      attempts: (Number(existing.attempts) || 0) + 1,
+      firstAttemptAt: existing.firstAttemptAt || existing.firstSolvedAt || existing.solvedAt || attemptedAt,
+      lastAttemptAt: attemptedAt,
+    }
     : {
-        problemId,
-        topicId: problem.topicId,
-        title: problem.title,
-        difficulty: problem.difficulty || "easy",
-        language,
-        status: "attempted",
-        attempts: 1,
-        hintsUsed: 0,
-        firstAttemptAt: attemptedAt,
-        lastAttemptAt: attemptedAt,
-      };
+      problemId,
+      topicId: problem.topicId,
+      title: problem.title,
+      difficulty: problem.difficulty || "easy",
+      language,
+      status: "attempted",
+      attempts: 1,
+      hintsUsed: 0,
+      firstAttemptAt: attemptedAt,
+      lastAttemptAt: attemptedAt,
+    };
   applyBestRuntime(record, runtimeMs);
   active.store.solved[problemId] = record;
   recordActivity(todayKey());
@@ -766,7 +766,7 @@ export async function flushQueue() {
     if (readQueue().length) scheduleFlush(2000);
     return true;
   } catch (error) {
-    console.warn("AlgoVerse: sync queued for later.", error);
+    console.warn("EXIOMATE: sync queued for later.", error);
     scheduleFlush(15000);
     return false;
   } finally {
@@ -777,12 +777,12 @@ export async function flushQueue() {
 function attachSyncListeners() {
   if (active.listeners || isDemoMode()) return;
   active.listeners = true;
-  window.addEventListener("online", () => flushQueue().catch(() => {}));
+  window.addEventListener("online", () => flushQueue().catch(() => { }));
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flushQueue().catch(() => {});
+    if (document.visibilityState === "hidden") flushQueue().catch(() => { });
   });
   window.addEventListener("pagehide", () => {
-    flushQueue().catch(() => {});
+    flushQueue().catch(() => { });
   });
 }
 
@@ -919,7 +919,7 @@ export async function getPublicProfile(identifier, { byUsername = false } = {}) 
       solvedRecords.push({ ...data, problemId: data.problemId || docSnap.id });
     });
   } catch (error) {
-    console.warn("AlgoVerse: solved list is unavailable for this profile.", error);
+    console.warn("EXIOMATE: solved list is unavailable for this profile.", error);
   }
   return sanitizePublic(profile, solvedRecords);
 }

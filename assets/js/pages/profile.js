@@ -60,6 +60,7 @@ try {
     const profile = await getPublicProfile(identifier, { byUsername: Boolean(!uidParam && usernameParam) });
     renderProfile(profile, { own: false });
   } else {
+    setRobotsMeta("noindex, nofollow");
     renderEmptyState({
       title: "Your profile lives here",
       message: "Sign in to see your public profile, streak, and solved problems in one shareable page.",
@@ -69,19 +70,20 @@ try {
     });
   }
 } catch (error) {
+  setRobotsMeta("noindex, nofollow");
   const message = String(error?.message || "");
   if (/private/i.test(message)) {
     renderEmptyState({
       title: "This profile is private",
-      message: "The owner has not made this profile public yet. You can still explore AlgoVerse and start your own streak.",
+      message: "The owner has not made this profile public yet. You can still explore EXIOMATE and start your own streak.",
       iconName: "lock",
-      primary: { label: "Explore AlgoVerse", href: "index.html" },
+      primary: { label: "Explore EXIOMATE", href: "index.html" },
       secondary: { label: "Sign in", href: "auth.html" },
     });
   } else if (/not found/i.test(message)) {
     renderEmptyState({
       title: "Profile not found",
-      message: "That link does not match an AlgoVerse profile. Double-check the URL, or start a fresh account.",
+      message: "That link does not match an EXIOMATE profile. Double-check the URL, or start a fresh account.",
       iconName: "search",
       primary: { label: "Back to home", href: "index.html" },
       secondary: { label: "Create an account", href: "auth.html?mode=signup" },
@@ -97,14 +99,18 @@ try {
   }
 }
 
+function setRobotsMeta(value) {
+  document.querySelector('meta[name="robots"]')?.setAttribute("content", value);
+}
+
 function renderVisitorHeader() {
   const host = $("#app-header");
   if (!host) return;
   host.innerHTML = `
     <header class="app-header" id="visitor-header">
-      <a class="brand" href="index.html" aria-label="AlgoVerse home">
+      <a class="brand" href="index.html" aria-label="EXIOMATE home">
         <span class="brand-mark">${icon("sparkles", 20)}</span>
-        <span class="brand-word">Algo<span>Verse</span></span>
+        <span class="brand-word">EXIO<span>MATE</span></span>
       </a>
       <div class="header-actions">
         <button class="icon-btn" type="button" data-profile-theme aria-label="Toggle theme"></button>
@@ -156,15 +162,23 @@ function renderProfile(profile, { own = false } = {}) {
   const publicFlag = Boolean(profile.public);
   const shareUrl = profileShareUrl(profile);
   const avatarHue = avatarColor(name);
-  const chipLabel = own ? (publicFlag ? "Public profile" : "Private preview") : "AlgoVerse member";
+  const chipLabel = own ? (publicFlag ? "Public profile" : "Private preview") : "EXIOMATE member";
   const joinDate = profile.createdAt ? formatDate(profile.createdAt) : "recently";
   const lastActive = profile.lastActiveDate || Object.keys(heatmap).filter((key) => Number(heatmap[key]) > 0).sort().pop();
 
-  document.title = `${name} (@${username}) — AlgoVerse`;
-  document.querySelector('meta[name="description"]')?.setAttribute(
-    "content",
-    `${name} has solved ${solvedCount} ${solvedCount === 1 ? "problem" : "problems"} and kept a ${plural(currentStreak, "day")} streak on AlgoVerse.`
-  );
+  setRobotsMeta(publicFlag ? "index, follow" : "noindex, nofollow");
+  const titleText = `${name} (@${username}) — EXIOMATE`;
+  const descText = `${name} has solved ${solvedCount} ${solvedCount === 1 ? "problem" : "problems"} and kept a ${plural(currentStreak, "day")} streak on EXIOMATE.`;
+  document.title = titleText;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", descText);
+  document.querySelector('meta[property="og:title"]')?.setAttribute("content", titleText);
+  document.querySelector('meta[property="og:description"]')?.setAttribute("content", descText);
+  document.querySelector('meta[name="twitter:title"]')?.setAttribute("content", titleText);
+  document.querySelector('meta[name="twitter:description"]')?.setAttribute("content", descText);
+  if (publicFlag && shareUrl) {
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", shareUrl);
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content", shareUrl);
+  }
 
   root.innerHTML = `
     <section class="profile-hero">
@@ -185,11 +199,10 @@ function renderProfile(profile, { own = false } = {}) {
       </div>
       <div class="profile-actions">
         <button class="btn btn-ghost btn-sm" type="button" data-copy-profile>${icon("copy", 14)} Copy link</button>
-        ${
-          own
-            ? `<a class="btn btn-primary btn-sm" href="settings.html">${icon("settings", 14)} Edit profile</a>`
-            : `<a class="btn btn-primary btn-sm" href="auth.html?mode=signup">Start your own</a>`
-        }
+        ${own
+      ? `<a class="btn btn-primary btn-sm" href="settings.html">${icon("settings", 14)} Edit profile</a>`
+      : `<a class="btn btn-primary btn-sm" href="auth.html?mode=signup">Start your own</a>`
+    }
       </div>
     </section>
 
@@ -264,21 +277,20 @@ function renderProfile(profile, { own = false } = {}) {
           </div>
           <div class="achievement-grid">
             ${achievementsMarkup(
-              computeAchievements({
-                solvedCount,
-                longestStreak,
-                hardSolved: difficultySolved.hard,
-                mediumSolved: difficultySolved.medium,
-                independentSolves: solvedRecords.filter((record) => !Number(record.hintsUsed)).length,
-                activeDays: Object.values(heatmap).filter((value) => Number(value) > 0).length,
-              })
-            )}
+      computeAchievements({
+        solvedCount,
+        longestStreak,
+        hardSolved: difficultySolved.hard,
+        mediumSolved: difficultySolved.medium,
+        independentSolves: solvedRecords.filter((record) => !Number(record.hintsUsed)).length,
+        activeDays: Object.values(heatmap).filter((value) => Number(value) > 0).length,
+      })
+    )}
           </div>
         </section>
 
-        ${
-          own
-            ? `<section class="profile-card">
+        ${own
+      ? `<section class="profile-card">
                 <div class="profile-card-head">
                   <div>
                     <h2>Share profile</h2>
@@ -292,8 +304,8 @@ function renderProfile(profile, { own = false } = {}) {
                 </div>
                 <div class="settings-note">${icon("shield", 14)}<span>Only your profile details, heatmap, solved counts, streaks, and solved problems are shared. Raw activity logs stay private.</span></div>
               </section>`
-            : ""
-        }
+      : ""
+    }
       </aside>
     </div>`;
 

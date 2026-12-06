@@ -10,6 +10,16 @@ const NAV_ITEMS = [
   { id: "companion", label: "Companion", href: "practice.html?companion=1", icon: "companion" },
 ];
 
+const TABBAR_ITEMS = [
+  { id: "dashboard", label: "Home", href: "dashboard.html", icon: "dashboard" },
+  { id: "roadmap", label: "Topics", href: "roadmap.html", icon: "roadmap" },
+  { id: "practice", label: "Practice", href: "practice.html", icon: "practice" },
+  { id: "progress", label: "Progress", href: "progress.html", icon: "progress" },
+  { id: "settings", label: "Settings", href: "settings.html", icon: "settings" },
+];
+
+let appGlobalListenersBound = false;
+
 function nextTarget() {
   const file = window.location.pathname.split("/").pop() || "dashboard.html";
   return `${file}${window.location.search || ""}${window.location.hash || ""}`;
@@ -40,15 +50,15 @@ function buildHeader(active) {
   ).join("");
   return `
     <header class="app-header" id="app-header-inner">
-      <a class="brand" href="dashboard.html" aria-label="AlgoVerse home">
+      <a class="brand" href="dashboard.html" aria-label="EXIOMATE home">
         <span class="brand-mark">${icon("sparkles", 20)}</span>
-        <span class="brand-word">Algo<span>Verse</span></span>
+        <span class="brand-word">EXIO<span>MATE</span></span>
       </a>
       <nav class="pill-nav" aria-label="Primary">
         ${links}
       </nav>
       <div class="header-actions">
-        <a class="streak-pill" href="progress.html" title="Your current streak">
+        <a class="streak-pill" href="progress.html" title="Your current streak" aria-label="Streak: ${streakInfo().current} days">
           ${streakMarkup()}
         </a>
         <button class="icon-btn theme-toggle" data-theme-toggle type="button" aria-label="Toggle theme">
@@ -73,114 +83,204 @@ function buildHeader(active) {
             <button class="menu-link danger" data-signout type="button">${icon("logout", 17)}Sign out</button>
           </div>
         </div>
-        <button class="icon-btn mobile-menu-btn" data-mobile-menu type="button" aria-label="Open navigation">
+        <button class="icon-btn mobile-menu-btn" data-mobile-menu type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mobile-nav-drawer">
           ${icon("menu", 20)}
         </button>
       </div>
     </header>
-    <nav class="mobile-nav" data-mobile-nav aria-label="Mobile">
-      ${links}
-      <a class="nav-link" href="profile.html">${icon("user", 17)}<span>Profile</span></a>
-      <a class="nav-link" href="settings.html">${icon("settings", 17)}<span>Settings</span></a>
+    <div class="mobile-nav-backdrop" data-mobile-backdrop hidden></div>
+    <nav class="mobile-nav" id="mobile-nav-drawer" data-mobile-nav aria-label="Mobile" aria-hidden="true">
+      <div class="mobile-nav-profile">
+        ${avatarMarkup(user, 36)}
+        <div class="mobile-nav-profile-copy">
+          <strong>${escapeHTML(user?.displayName || "Learner")}</strong>
+          <span>@${escapeHTML(user?.username || "you")}${demo ? " · demo mode" : ""}</span>
+        </div>
+        <a class="streak-pill is-inline" href="progress.html">${streakMarkup()}</a>
+      </div>
+      <div class="mobile-nav-grid">
+        ${links}
+        <a class="nav-link${active === "profile" ? " is-active" : ""}" href="profile.html">${icon("user", 17)}<span>Profile</span></a>
+        <a class="nav-link${active === "settings" ? " is-active" : ""}" href="settings.html">${icon("settings", 17)}<span>Settings</span></a>
+      </div>
+      <div class="mobile-nav-foot">
+        <button class="menu-link danger" data-signout type="button">${icon("logout", 17)}Sign out</button>
+      </div>
     </nav>`;
+}
+
+function buildMobileTabbar(active) {
+  if (document.body.classList.contains("lesson-view")) return "";
+  const items = TABBAR_ITEMS.map(
+    (item) =>
+      `<a class="mobile-tabbar-link${active === item.id ? " is-active" : ""}" data-tab="${item.id}" href="${item.href}" ${active === item.id ? 'aria-current="page"' : ""}>${icon(item.icon, 19)}<span>${item.label}</span></a>`
+  ).join("");
+  return `<nav class="mobile-tabbar" id="mobile-tabbar" aria-label="Mobile quick navigation">${items}</nav>`;
+}
+
+function setMobileNavOpen(open) {
+  const header = document.getElementById("app-header-inner");
+  const nav = document.querySelector("[data-mobile-nav]");
+  const btn = header?.querySelector("[data-mobile-menu]");
+  const backdrop = document.querySelector("[data-mobile-backdrop]");
+  if (!header || !nav) return;
+  header.classList.toggle("nav-open", open);
+  nav.classList.toggle("is-open", open);
+  nav.setAttribute("aria-hidden", String(!open));
+  if (btn) {
+    btn.setAttribute("aria-expanded", String(open));
+    btn.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    btn.innerHTML = icon(open ? "close" : "menu", 20);
+  }
+  if (backdrop) {
+    if (open) backdrop.removeAttribute("hidden");
+    else backdrop.setAttribute("hidden", "");
+    backdrop.classList.toggle("is-open", open);
+  }
 }
 
 function wireHeader() {
   const header = document.getElementById("app-header-inner");
   if (!header) return;
   wireAvatarFallbacks(header);
+  const mobileNav = document.querySelector("[data-mobile-nav]");
+  if (mobileNav) wireAvatarFallbacks(mobileNav);
+
   header.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
     const theme = toggleTheme();
     header.querySelector("[data-theme-toggle]").innerHTML = icon(theme === "dark" ? "sun" : "moon", 18);
   });
-  header.querySelector("[data-mobile-menu]")?.addEventListener("click", () => {
-    header.classList.toggle("nav-open");
-    document.querySelector("[data-mobile-nav]")?.classList.toggle("is-open");
-  });
-  const trigger = header.querySelector("[data-avatar-trigger]");
-  const popover = header.querySelector("[data-avatar-popover]");
-  if (trigger && popover) {
-    trigger.addEventListener("click", (event) => {
+    header.querySelector("[data-mobile-menu]")?.addEventListener("click", (event) => {
       event.stopPropagation();
-      const open = popover.hasAttribute("hidden");
-      if (open) popover.removeAttribute("hidden");
-      else popover.setAttribute("hidden", "");
-      trigger.setAttribute("aria-expanded", String(open));
+      const open = !header.classList.contains("nav-open");
+      setMobileNavOpen(open);
     });
-    document.addEventListener("click", (event) => {
-      if (!popover.contains(event.target) && !trigger.contains(event.target)) {
-        popover.setAttribute("hidden", "");
-        trigger.setAttribute("aria-expanded", "false");
+    document.querySelector("[data-mobile-backdrop]")?.addEventListener("click", () => setMobileNavOpen(false));
+    mobileNav?.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => setMobileNavOpen(false));
+    });
+
+    const trigger = header.querySelector("[data-avatar-trigger]");
+    const popover = header.querySelector("[data-avatar-popover]");
+    if (trigger && popover) {
+      trigger.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const open = popover.hasAttribute("hidden");
+        if (open) popover.removeAttribute("hidden");
+        else popover.setAttribute("hidden", "");
+        trigger.setAttribute("aria-expanded", String(open));
+      });
+    }
+
+    if (!appGlobalListenersBound) {
+      appGlobalListenersBound = true;
+      document.addEventListener("click", (event) => {
+          const currentHeader = document.getElementById("app-header-inner");
+          const currentPopover = currentHeader?.querySelector("[data-avatar-popover]");
+          const currentTrigger = currentHeader?.querySelector("[data-avatar-trigger]");
+          if (currentPopover && currentTrigger && !currentPopover.contains(event.target) && !currentTrigger.contains(event.target)) {
+            currentPopover.setAttribute("hidden", "");
+            currentTrigger.setAttribute("aria-expanded", "false");
+          }
+        });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        const currentHeader = document.getElementById("app-header-inner");
+        const currentPopover = currentHeader?.querySelector("[data-avatar-popover]");
+        const currentTrigger = currentHeader?.querySelector("[data-avatar-trigger]");
+        if (currentPopover && !currentPopover.hasAttribute("hidden")) {
+          currentPopover.setAttribute("hidden", "");
+          currentTrigger?.setAttribute("aria-expanded", "false");
+        }
+        if (currentHeader?.classList.contains("nav-open")) {
+          setMobileNavOpen(false);
+        }
+      });
+      window.addEventListener(
+        "scroll",
+        () => {
+          document.getElementById("app-header-inner")?.classList.toggle("is-scrolled", window.scrollY > 6);
+        },
+        { passive: true }
+      );
+    }
+
+      document.querySelectorAll("#app-header [data-signout]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await signOut();
+            window.location.href = "auth.html";
+          } catch {
+            toast("Could not sign out. Try again.", "error");
+            button.disabled = false;
+          }
+        });
+      });
+    }
+
+function syncMobileTabbar(active) {
+        document.getElementById("mobile-tabbar")?.remove();
+        const markup = buildMobileTabbar(active);
+        if (markup) {
+          document.body.insertAdjacentHTML("beforeend", markup);
+          document.body.classList.add("has-mobile-tabbar");
+        } else {
+          document.body.classList.remove("has-mobile-tabbar");
+        }
       }
-    });
-  }
-  header.querySelectorAll("[data-signout]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        await signOut();
-        window.location.href = "auth.html";
-      } catch {
-        toast("Could not sign out. Try again.", "error");
-        button.disabled = false;
-      }
-    });
-  });
-  window.addEventListener(
-    "scroll",
-    () => {
-      header.classList.toggle("is-scrolled", window.scrollY > 6);
-    },
-    { passive: true }
-  );
-}
 
 export function mountAppHeader(active) {
-  const host = document.getElementById("app-header");
-  if (!host) return;
-  host.innerHTML = buildHeader(active);
-  wireHeader();
-  const footer = document.createElement("footer");
-  footer.className = "app-footer";
-  footer.innerHTML = `<span class="footer-brand">${icon("sparkles", 14)} AlgoVerse</span><span>Think deeply. Ship visually.</span><span class="footer-meta">${isDemo() ? "Local demo · " : ""}DSA, made visual.</span>`;
-  host.after(footer);
-}
-
-export function refreshAppHeader(active = null) {
-  const host = document.getElementById("app-header");
-  if (!host) return;
-  const current = active || host.querySelector(".nav-link.is-active")?.dataset.nav || "dashboard";
-  host.innerHTML = buildHeader(current);
-  wireHeader();
-}
-
-export async function initAppPage({ active = "dashboard", auth = true } = {}) {
-  initTheme();
-  document.documentElement.classList.add("js-ready");
-  let user = null;
-  if (auth) {
-    user = await requireUser();
-    if (!user) return null;
-  } else {
-    user = await getCurrentUser();
-    if (user) await loadUserData(user);
-  }
-  mountAppHeader(active);
-  document.body.classList.add("is-ready");
-  return { user, profile: getProfile(), demo: isDemo() };
-}
-
-export function setupUserSearchShortcut() {
-  document.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-      const search = document.querySelector("[data-global-search]");
-      if (search) {
-        event.preventDefault();
-        search.focus();
+      const host = document.getElementById("app-header");
+      if (!host) return;
+      host.innerHTML = buildHeader(active);
+      wireHeader();
+      if (!document.querySelector(".app-footer")) {
+        const footer = document.createElement("footer");
+        footer.className = "app-footer";
+        footer.innerHTML = `<span class="footer-brand">${icon("sparkles", 14)} EXIOMATE</span><span>Think deeply. Ship visually.</span><span class="footer-meta">${isDemo() ? "Local demo · " : ""}DSA, made visual.</span>`;
+        const shell = host.closest(".app-shell") || host.parentElement;
+        if (shell) shell.append(footer);
+        else host.after(footer);
       }
+      syncMobileTabbar(active);
     }
-  });
-}
 
-export { toast };
+    export function refreshAppHeader(active = null) {
+      const host = document.getElementById("app-header");
+      if (!host) return;
+      const current = active || host.querySelector(".nav-link.is-active")?.dataset.nav || "dashboard";
+      host.innerHTML = buildHeader(current);
+      wireHeader();
+      syncMobileTabbar(current);
+    }
 
+    export async function initAppPage({ active = "dashboard", auth = true } = {}) {
+      initTheme();
+      document.documentElement.classList.add("js-ready");
+      let user = null;
+      if (auth) {
+        user = await requireUser();
+        if (!user) return null;
+      } else {
+        user = await getCurrentUser();
+        if (user) await loadUserData(user);
+      }
+      mountAppHeader(active);
+      document.body.classList.add("is-ready");
+      return { user, profile: getProfile(), demo: isDemo() };
+    }
+
+    export function setupUserSearchShortcut() {
+      document.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          const search = document.querySelector("[data-global-search]");
+          if (search) {
+            event.preventDefault();
+            search.focus();
+          }
+        }
+      });
+    }
+
+    export { toast };

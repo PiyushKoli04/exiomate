@@ -111,14 +111,14 @@ function initPractice() {
     : null;
   lessonStep = lessonStep || lessonState.steps.find((step) => step.mode === "practice" && step.problemId === problem.id) || null;
   if (lessonStep) {
-    saveLessonCurrent(topic.id, lessonStep.id).catch((error) => console.warn("AlgoVerse: could not save practice position.", error));
+    saveLessonCurrent(topic.id, lessonStep.id).catch((error) => console.warn("EXIOMATE: could not save practice position.", error));
   }
   if (requested !== problem.id) {
     history.replaceState({}, "", practiceHref(problem, topic, lessonStep));
   }
 
-  document.title = `${problem.title} — Practice · AlgoVerse`;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", `Solve ${problem.title} in AlgoVerse with live tests, a visual trace, and layered hints.`);
+  document.title = `${problem.title} — Practice · EXIOMATE`;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", `Solve ${problem.title} in EXIOMATE with live tests, a visual trace, and layered hints.`);
 
   const neighbours = getProblemNeighbours(problem.topicId, problem.id);
   const engineName = resolveEngineName(problem.visual?.engine || "array");
@@ -142,10 +142,13 @@ function initPractice() {
   let passedHere = false;
   let nextTarget = null;
 
+  let mobilePane = "problem";
+
   renderHead();
   renderDescription();
   renderPracticeBar();
   setupPracticeBar();
+  setupMobileWorkspaceTabs();
   setupEditor();
   setupSession();
   setupVisualizerToggle();
@@ -209,13 +212,12 @@ function initPractice() {
       <div class="problem-statement">
         ${prompt.map((paragraph) => `<p>${paragraph}</p>`).join("")}
       </div>
-      ${
-        examples.length
-          ? `<div class="problem-section">
+      ${examples.length
+        ? `<div class="problem-section">
               <div class="problem-section-title">${icon("list", 12)} Examples</div>
               ${examples
-                .map(
-                  (example, index) => `
+          .map(
+            (example, index) => `
                     <div class="example-block">
                       <div class="example-head">Example ${index + 1}</div>
                       <div class="example-body">
@@ -224,18 +226,17 @@ function initPractice() {
                         ${example.note ? `<div><b>Note:</b> ${escapeHTML(String(example.note))}</div>` : ""}
                       </div>
                     </div>`
-                )
-                .join("")}
+          )
+          .join("")}
             </div>`
-          : ""
+        : ""
       }
-      ${
-        constraints.length
-          ? `<div class="problem-section">
+      ${constraints.length
+        ? `<div class="problem-section">
               <div class="problem-section-title">${icon("shield", 12)} Constraints</div>
               <ul class="constraint-list">${constraints.map((constraint) => `<li>${escapeHTML(constraint)}</li>`).join("")}</ul>
             </div>`
-          : ""
+        : ""
       }
       <div class="problem-hint-note">
         ${icon("lightbulb", 16)}
@@ -341,6 +342,56 @@ function initPractice() {
     });
   }
 
+  function setupMobileWorkspaceTabs() {
+    const switcher = $("#practice-mobile-tabs");
+    const grid = $("#practice-grid");
+    if (!switcher || !grid) return;
+
+    const applyPane = (pane) => {
+      mobilePane = pane;
+      grid.dataset.mobilePane = pane;
+      $$("[data-mobile-pane]", switcher).forEach((btn) => {
+        const active = btn.dataset.mobilePane === pane;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+      if (pane === "viz") {
+        grid.classList.remove("is-viz-collapsed");
+        $("#viz-toggle")?.setAttribute("aria-expanded", "true");
+        session?.paint?.();
+      }
+    };
+
+    $$("[data-mobile-pane]", switcher).forEach((btn) => {
+      btn.addEventListener("click", () => applyPane(btn.dataset.mobilePane));
+    });
+
+    $("#practice-jump-code")?.addEventListener("click", () => {
+      applyPane("code");
+      editor?.focus?.();
+    });
+
+    applyPane("problem");
+  }
+
+  function switchMobilePaneIfCompact(pane) {
+    if (window.innerWidth > 900) return;
+    const switcher = $("#practice-mobile-tabs");
+    const grid = $("#practice-grid");
+    if (!switcher || !grid) return;
+    mobilePane = pane;
+    grid.dataset.mobilePane = pane;
+    $$("[data-mobile-pane]", switcher).forEach((btn) => {
+      const active = btn.dataset.mobilePane === pane;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    if (pane === "viz") {
+      grid.classList.remove("is-viz-collapsed");
+      session?.paint?.();
+    }
+  }
+
   function setupVisualizerToggle() {
     const grid = $("#practice-grid");
     const panel = $("#practice-viz-panel");
@@ -355,10 +406,19 @@ function initPractice() {
       panelToggle?.setAttribute("aria-expanded", String(open));
       panelToggle?.setAttribute("aria-label", open ? "Collapse visualizer" : "Expand visualizer");
       panelToggle?.setAttribute("title", open ? "Collapse visualizer" : "Expand visualizer");
-      if (open) session?.paint?.();
+      if (open) {
+        if (window.innerWidth <= 900) switchMobilePaneIfCompact("viz");
+        session?.paint?.();
+      }
     }
 
-    headToggle.addEventListener("click", () => setOpen(grid.classList.contains("is-viz-collapsed")));
+    headToggle.addEventListener("click", () => {
+      if (window.innerWidth <= 900 && mobilePane !== "viz") {
+        setOpen(true);
+        return;
+      }
+      setOpen(grid.classList.contains("is-viz-collapsed"));
+    });
     panelToggle?.addEventListener("click", () => setOpen(grid.classList.contains("is-viz-collapsed")));
     setOpen(window.innerWidth >= 1180);
   }
@@ -443,6 +503,7 @@ function initPractice() {
         maxSteps: 80000,
       });
       showTrace(result);
+      switchMobilePaneIfCompact("viz");
       if (result.output?.trim()) appendConsole(result.output, "normal");
       if (result.ok) {
         setEditorStatus("Trace ready. Scrub or play it below.", "mint");
@@ -554,7 +615,7 @@ function initPractice() {
           recordAttempt(problem, { language: "python", runtimeMs: firstRun?.durationMs });
           refreshAppHeader("practice");
         } catch (error) {
-          console.warn("AlgoVerse: could not record the attempt.", error);
+          console.warn("EXIOMATE: could not record the attempt.", error);
         }
         setEditorStatus(`${passed} of ${tests.length} tests passing. Use the details below.`, "warn");
       }
@@ -564,6 +625,13 @@ function initPractice() {
       chip.hidden = false;
       chip.textContent = `${passed} / ${tests.length}`;
       chip.className = `chip ${allPassed ? "chip-mint" : "chip-danger"}`;
+      const mobileBadge = $("#mobile-tests-badge");
+      if (mobileBadge) {
+        mobileBadge.hidden = false;
+        mobileBadge.textContent = `${passed}/${tests.length}`;
+        mobileBadge.className = `mobile-tab-badge ${allPassed ? "is-pass" : "is-fail"}`;
+      }
+      if (!allPassed) switchMobilePaneIfCompact("tests");
     } catch (error) {
       setEditorStatus(error?.message || "The tests could not run.", "warn");
       appendConsole(error?.message || "The tests could not run.", "error");
@@ -590,7 +658,7 @@ function initPractice() {
         lessonStep = lessonState.steps.find((step) => step.id === lessonStep.id) || lessonState.currentStep;
         target = resolveNextTarget();
       } catch (error) {
-        console.warn("AlgoVerse: could not save the lesson step.", error);
+        console.warn("EXIOMATE: could not save the lesson step.", error);
         toast("Tests passed, but the lesson step could not be saved yet.", "warn");
       }
     }
@@ -873,7 +941,7 @@ function initPractice() {
     try {
       recordHintUsage(count);
     } catch (error) {
-      console.warn("AlgoVerse: could not record hint usage.", error);
+      console.warn("EXIOMATE: could not record hint usage.", error);
     }
   }
 
@@ -941,6 +1009,6 @@ function initPractice() {
     }
   }
 
-  $("#run-tests").addEventListener("click", runTests);
-  $("#run-trace").addEventListener("click", traceCode);
+  $("#run-tests")?.addEventListener("click", runTests);
+  $("#run-trace")?.addEventListener("click", traceCode);
 }

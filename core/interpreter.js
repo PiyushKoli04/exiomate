@@ -1,4 +1,4 @@
-﻿/* AlgoVerse Python subset interpreter.
+/* EXIOMATE Python subset interpreter.
  * Executes a practical LeetCode-style subset of Python in the browser and emits
  * Universal Execution Trace events for the visualization engines.
  *
@@ -390,7 +390,7 @@ class Parser {
           return { type: "Pass", line: token.line };
         }
         case "class":
-          throw new PyError("Classes are not supported in the AlgoVerse Python subset yet. Use functions and built-in containers.", token.line, "parse");
+          throw new PyError("Classes are not supported in the EXIOMATE Python subset yet. Use functions and built-in containers.", token.line, "parse");
         default:
           break;
       }
@@ -1236,9 +1236,9 @@ class ReturnSignal extends Error {
   }
 }
 
-class BreakSignal extends Error {}
+class BreakSignal extends Error { }
 
-class ContinueSignal extends Error {}
+class ContinueSignal extends Error { }
 
 class StableDict {
   constructor() {

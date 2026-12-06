@@ -1,16 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Practice a DSA problem in AlgoVerse with verified tests, a live visualizer, and layered companion hints." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Practice — EXIOMATE</title>
+  <meta name="description"
+    content="Practice coding problems in EXIOMATE with verified browser tests, a live algorithm visualizer, and layered Companion hints." />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#f2eee6" />
-  <title>Practice — AlgoVerse</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="EXIOMATE" />
+  <link rel="canonical" href="https://exiomate.syntaxsyndicate.co.in/practice.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EXIOMATE" />
+  <meta property="og:title" content="Practice — EXIOMATE" />
+  <meta property="og:description"
+    content="Practice coding problems in EXIOMATE with verified browser tests and live visualization." />
+  <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="assets/css/base.css" />
   <link rel="stylesheet" href="assets/css/visualizer.css" />
   <link rel="stylesheet" href="assets/css/pages.css" />
 </head>
+
 <body class="lesson-view practice-view">
   <div class="app-shell">
     <div id="app-header"></div>
@@ -40,18 +57,34 @@
             <a class="btn btn-ghost btn-sm" id="practice-next" href="practice.html">
               Next <span data-icon="arrow-right" data-size="14"></span>
             </a>
-            <button class="btn btn-ghost btn-sm" type="button" id="viz-toggle" aria-expanded="true" aria-controls="practice-viz-panel">
+            <button class="btn btn-ghost btn-sm" type="button" id="viz-toggle" aria-expanded="true"
+              aria-controls="practice-viz-panel">
               <span data-icon="eye" data-size="14"></span> Visualizer
             </button>
             <button class="btn btn-soft btn-sm" type="button" data-companion-open>
-              <span data-icon="companion" data-size="15"></span> Hints <span class="badge-count" id="hint-count">4</span>
+              <span data-icon="companion" data-size="15"></span> Hints <span class="badge-count"
+                id="hint-count">4</span>
             </button>
           </div>
         </div>
 
         <div class="practice-banner" id="practice-banner" hidden>
           <span data-icon="info" data-size="15"></span>
-          <span><b>Preview runtime.</b> AlgoVerse executes the Python subset live. Java and C starter files are provided for reference only.</span>
+          <span><b>Preview runtime.</b> EXIOMATE executes the Python subset live. Java and C starter files are provided
+            for reference only.</span>
+        </div>
+
+        <div class="practice-mobile-tabs" id="practice-mobile-tabs" role="tablist"
+          aria-label="Practice workspace panels">
+          <button class="practice-mobile-tab is-active" type="button" role="tab" aria-selected="true"
+            data-mobile-pane="problem">Problem</button>
+          <button class="practice-mobile-tab" type="button" role="tab" aria-selected="false"
+            data-mobile-pane="code">Code</button>
+          <button class="practice-mobile-tab" type="button" role="tab" aria-selected="false"
+            data-mobile-pane="tests">Tests <span class="mobile-tab-badge" id="mobile-tests-badge"
+              hidden></span></button>
+          <button class="practice-mobile-tab" type="button" role="tab" aria-selected="false"
+            data-mobile-pane="viz">Visualizer</button>
         </div>
 
         <div class="practice-grid" id="practice-grid">
@@ -64,9 +97,11 @@
               <div class="problem-pane" id="problem-description"></div>
             </div>
             <div class="problem-panel-foot">
-              <a id="problem-prev-link" href="practice.html"><span data-icon="arrow-left" data-size="13"></span> Previous</a>
+              <a id="problem-prev-link" href="practice.html"><span data-icon="arrow-left" data-size="13"></span>
+                Previous</a>
               <span class="muted" id="problem-position" style="font-size:.6rem">1 / 3</span>
-              <a id="problem-next-link" href="practice.html">Next <span data-icon="arrow-right" data-size="13"></span></a>
+              <a id="problem-next-link" href="practice.html">Next <span data-icon="arrow-right"
+                  data-size="13"></span></a>
             </div>
           </aside>
 
@@ -80,7 +115,8 @@
                 </div>
                 <div class="work-card-head-right">
                   <span class="work-lang-select"><span data-icon="code" data-size="12"></span> Python</span>
-                  <button class="work-icon-btn" type="button" id="reset-code" title="Reset to starter code" aria-label="Reset to starter code">
+                  <button class="work-icon-btn" type="button" id="reset-code" title="Reset to starter code"
+                    aria-label="Reset to starter code">
                     <span data-icon="reset" data-size="15"></span>
                   </button>
                 </div>
@@ -129,7 +165,8 @@
                 <span id="practice-engine">Array</span>
               </div>
               <div class="work-card-head-right">
-                <button class="work-icon-btn" type="button" data-viz-toggle aria-label="Collapse visualizer" title="Collapse visualizer">
+                <button class="work-icon-btn" type="button" data-viz-toggle aria-label="Collapse visualizer"
+                  title="Collapse visualizer">
                   <span data-icon="panel-right" data-size="15"></span>
                 </button>
               </div>
@@ -137,7 +174,8 @@
             <div class="viz-panel-body">
               <div class="viz-stage" id="practice-viz" aria-live="polite"></div>
               <div class="viz-controls" id="practice-controls"></div>
-              <div class="viz-description" id="practice-description">Run your code to generate a trace you can scrub through.</div>
+              <div class="viz-description" id="practice-description">Run your code to generate a trace you can scrub
+                through.</div>
             </div>
           </aside>
         </div>
@@ -160,7 +198,8 @@
         <ul id="completion-learned"></ul>
       </div>
       <div class="completion-actions">
-        <button class="btn btn-ghost btn-sm" type="button" id="completion-github" disabled title="GitHub push arrives in a later phase">
+        <button class="btn btn-ghost btn-sm" type="button" id="completion-github" disabled
+          title="GitHub push arrives in a later phase">
           <span data-icon="github" data-size="15"></span> Push to GitHub <span class="coming-soon">soon</span>
         </button>
         <button class="btn btn-ghost btn-sm" type="button" id="completion-stay">Keep reviewing</button>
@@ -191,7 +230,8 @@
   </nav>
 
   <div class="companion-root" id="companion-root">
-    <button class="companion-fab" id="companion-fab" type="button" aria-label="Open Companion hints" aria-expanded="false">
+    <button class="companion-fab" id="companion-fab" type="button" aria-label="Open Companion hints"
+      aria-expanded="false">
       <span class="companion-fab-icon" data-icon="companion" data-size="18"></span>
       <span class="companion-fab-copy">
         <strong>Companion</strong>
@@ -200,7 +240,8 @@
       <span class="companion-fab-badge" id="companion-fab-badge">4</span>
     </button>
 
-    <aside class="companion-drawer" id="companion-drawer" role="dialog" aria-modal="true" aria-label="Companion hints" aria-hidden="true">
+    <aside class="companion-drawer" id="companion-drawer" role="dialog" aria-modal="true" aria-label="Companion hints"
+      aria-hidden="true">
       <div class="companion-head">
         <span class="companion-avatar" data-icon="companion" data-size="17"></span>
         <div class="companion-head-copy">
@@ -214,10 +255,12 @@
       <div class="companion-body">
         <div class="companion-status-card">
           <div class="companion-status-head">
-            <span class="companion-status-label" id="companion-status-label"><i class="idle-dot"></i> <span>Working quietly</span></span>
+            <span class="companion-status-label" id="companion-status-label"><i class="idle-dot"></i> <span>Working
+                quietly</span></span>
             <span class="companion-idle-timer" id="companion-idle-timer">60s</span>
           </div>
-          <p class="companion-status-text" id="companion-status-text">I’ll stay quiet while you work. If you stall for a moment, I’ll offer a nudge.</p>
+          <p class="companion-status-text" id="companion-status-text">I’ll stay quiet while you work. If you stall for a
+            moment, I’ll offer a nudge.</p>
           <div class="companion-idle-track"><i id="companion-idle-fill" style="width:0%"></i></div>
         </div>
 
@@ -254,4 +297,5 @@
 
   <script type="module" src="assets/js/pages/practice.js"></script>
 </body>
+
 </html>

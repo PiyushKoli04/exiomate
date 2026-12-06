@@ -1,0 +1,61 @@
+name: SEO Audit & Sitemap Sync
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  seo-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run core curriculum & query index checks
+        run: |
+          node scripts_test.mjs
+          node scripts_query_audit.mjs
+
+      - name: Syntax check ES modules
+        run: |
+          find assets/js companion core data engines firebase -type f \( -name "*.js" -o -name "*.mjs" \) -print0 | xargs -0 -n1 node --check
+          node --check scripts_seo.mjs
+
+      - name: Validate SEO, canonicals, links, and sitemap (PRs)
+        if: github.event_name == 'pull_request'
+        run: node scripts_seo.mjs --check
+
+      - name: Regenerate & verify sitemap.xml and robots.txt
+        if: github.event_name != 'pull_request'
+        run: |
+          node scripts_seo.mjs --generate
+          node scripts_seo.mjs --check
+
+      - name: Commit updated SEO files on main
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ -n "$(git status --porcelain sitemap.xml robots.txt)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add sitemap.xml robots.txt
+            git commit -m "chore(seo): update sitemap.xml and robots.txt [skip ci]"
+            git push
+          else
+            echo "sitemap.xml and robots.txt are already up to date."
+          fi
+

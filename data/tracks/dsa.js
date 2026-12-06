@@ -82,5 +82,5 @@ export const DSA_TRACK = {
   topics,
   problems,
   premiumTopicIds: topics.filter((topic) => topic.level > 8).map((topic) => topic.id),
-  githubRepoName: "algoverse-dsa",
+  githubRepoName: "exiomate-dsa",
 };

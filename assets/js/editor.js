@@ -121,11 +121,11 @@ function createFallback(parent, options) {
       textarea.value = value;
       suppress = false;
     },
-    setTheme() {},
+    setTheme() { },
     setRunHandler(handler) {
       onRun = handler;
     },
-    highlightLine() {},
+    highlightLine() { },
     focus() {
       textarea.focus();
     },
@@ -198,7 +198,7 @@ export async function createCodeEditor({ parent, value = "", theme = "light", on
     parent.innerHTML = "";
     const editor = new EditorView({ doc: value, extensions, parent });
     const root = parent.querySelector(".cm-editor");
-    if (root) root.classList.add("algoverse-editor");
+    if (root) root.classList.add("algoverse-editor", "exiomate-editor");
 
     let observedTheme = theme;
     const themeObserver = new MutationObserver(() => {
@@ -244,7 +244,7 @@ export async function createCodeEditor({ parent, value = "", theme = "light", on
       },
     };
   } catch (error) {
-    console.warn("AlgoVerse: falling back to plain editor.", error);
+    console.warn("EXIOMATE: falling back to plain editor.", error);
     return createFallback(parent, { value, onChange, onRun });
   }
 }
