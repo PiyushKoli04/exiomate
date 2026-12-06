@@ -33,14 +33,14 @@ document.querySelectorAll("[data-year]").forEach((host) => {
 
 function setLandingMenu(open) {
   if (!mobileDrawer || !mobileMenuBtn) return;
+  mobileDrawer.hidden = !open;
   mobileDrawer.classList.toggle("is-open", open);
   mobileDrawer.setAttribute("aria-hidden", String(!open));
   mobileMenuBtn.setAttribute("aria-expanded", String(open));
   mobileMenuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
   mobileMenuBtn.innerHTML = icon(open ? "close" : "menu", 19);
   if (mobileBackdrop) {
-    if (open) mobileBackdrop.removeAttribute("hidden");
-    else mobileBackdrop.setAttribute("hidden", "");
+    mobileBackdrop.hidden = !open;
     mobileBackdrop.classList.toggle("is-open", open);
   }
 }

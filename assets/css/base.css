@@ -576,6 +576,14 @@ kbd {
   display: none;
 }
 
+@media (min-width: 861px) {
+  .mobile-nav,
+  .mobile-nav-backdrop,
+  .mobile-tabbar {
+    display: none !important;
+  }
+}
+
 .page-content {
   padding: clamp(22px, 3.4vw, 42px) clamp(18px, 4vw, 46px) 52px;
   animation: fade-up 0.45s var(--ease) both;

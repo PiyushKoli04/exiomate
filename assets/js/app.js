@@ -89,7 +89,7 @@ function buildHeader(active) {
       </div>
     </header>
     <div class="mobile-nav-backdrop" data-mobile-backdrop hidden></div>
-    <nav class="mobile-nav" id="mobile-nav-drawer" data-mobile-nav aria-label="Mobile" aria-hidden="true">
+    <nav class="mobile-nav" id="mobile-nav-drawer" data-mobile-nav aria-label="Mobile" aria-hidden="true" hidden>
       <div class="mobile-nav-profile">
         ${avatarMarkup(user, 36)}
         <div class="mobile-nav-profile-copy">
@@ -125,6 +125,7 @@ function setMobileNavOpen(open) {
   const backdrop = document.querySelector("[data-mobile-backdrop]");
   if (!header || !nav) return;
   header.classList.toggle("nav-open", open);
+  nav.hidden = !open;
   nav.classList.toggle("is-open", open);
   nav.setAttribute("aria-hidden", String(!open));
   if (btn) {
@@ -133,8 +134,7 @@ function setMobileNavOpen(open) {
     btn.innerHTML = icon(open ? "close" : "menu", 20);
   }
   if (backdrop) {
-    if (open) backdrop.removeAttribute("hidden");
-    else backdrop.setAttribute("hidden", "");
+    backdrop.hidden = !open;
     backdrop.classList.toggle("is-open", open);
   }
 }
