@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Manage your AlgoVerse profile, appearance, privacy, Companion settings, and account." />
+  <meta name="theme-color" content="#f2eee6" />
+  <title>Settings — AlgoVerse</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/pages.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content">
+      <div class="settings-page">
+        <div class="settings-banner" id="settings-demo-banner" hidden>
+          <span data-icon="info" data-size="15"></span>
+          <span><b>Demo mode is active.</b> Your account, progress, and settings are stored in this browser only. Add your Firebase config to enable cloud sync and public profile links.</span>
+        </div>
+
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="Settings sections">
+            <a href="#profile" class="is-active"><span data-icon="user" data-size="15"></span>Profile</a>
+            <a href="#appearance"><span data-icon="moon" data-size="15"></span>Appearance</a>
+            <a href="#privacy"><span data-icon="shield" data-size="15"></span>Privacy</a>
+            <a href="#companion"><span data-icon="brain" data-size="15"></span>Companion</a>
+            <a href="#account"><span data-icon="lock" data-size="15"></span>Account</a>
+            <a href="#danger" class="danger"><span data-icon="refresh" data-size="15"></span>Data & reset</a>
+          </nav>
+
+          <div class="settings-main">
+            <section class="settings-card" id="profile">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="user" data-size="17"></span>
+                <div>
+                  <h2>Profile</h2>
+                  <p>How you appear across AlgoVerse and on your public profile.</p>
+                </div>
+              </div>
+
+              <div class="settings-profile">
+                <span class="settings-avatar" id="settings-avatar">AL</span>
+                <div class="settings-profile-copy">
+                  <strong id="settings-display-name">Learner</strong>
+                  <span id="settings-handle">@learner</span>
+                </div>
+                <a class="btn btn-ghost btn-sm" id="settings-view-profile" href="profile.html">
+                  View profile <span data-icon="external" data-size="13"></span>
+                </a>
+              </div>
+
+              <form class="settings-form" id="settings-profile-form" novalidate>
+                <label class="field">
+                  <span>Display name</span>
+                  <input class="input" id="settings-name-input" type="text" autocomplete="name" maxlength="40" placeholder="Your name" />
+                </label>
+                <label class="field">
+                  <span>Username</span>
+                  <input class="input" id="settings-username-input" type="text" autocomplete="username" maxlength="24" placeholder="lowercase-name" />
+                </label>
+                <label class="field full">
+                  <span>Bio</span>
+                  <textarea class="textarea" id="settings-bio-input" maxlength="160" placeholder="What are you learning right now?"></textarea>
+                </label>
+                <div class="settings-form-actions">
+                  <span class="settings-note"><span data-icon="info" data-size="13"></span>Usernames use 3–24 lowercase letters, numbers, or hyphens.</span>
+                  <button class="btn btn-primary btn-sm" id="settings-save" type="submit">Save changes</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="settings-card" id="appearance">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="moon" data-size="17"></span>
+                <div>
+                  <h2>Appearance</h2>
+                  <p>Pick a theme, or follow your system preference automatically.</p>
+                </div>
+              </div>
+              <div class="theme-options" id="settings-theme-options" role="group" aria-label="Theme">
+                <button class="theme-option" type="button" data-theme-choice="light">
+                  <span class="theme-preview light"><i></i><i></i><i></i></span>
+                  <span>Light</span>
+                </button>
+                <button class="theme-option" type="button" data-theme-choice="dark">
+                  <span class="theme-preview dark"><i></i><i></i><i></i></span>
+                  <span>Dark</span>
+                </button>
+                <button class="theme-option" type="button" data-theme-choice="system">
+                  <span class="theme-preview system"><i></i><i></i><i></i></span>
+                  <span>System</span>
+                </button>
+              </div>
+              <div class="settings-note">
+                <span data-icon="globe" data-size="14"></span>
+                <span>Your choice is saved on this device. The editor and every visualizer switch instantly.</span>
+              </div>
+            </section>
+
+            <section class="settings-card" id="privacy">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="shield" data-size="17"></span>
+                <div>
+                  <h2>Privacy</h2>
+                  <p>Control whether your profile can be viewed by anyone with the link.</p>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
+                  <strong>Public profile <span class="chip" id="settings-privacy-chip">Private</span></strong>
+                  <span>Public profiles share your name, avatar, bio, solved counts, streaks, heatmap, and solved problems. Raw activity logs are never exposed.</span>
+                </div>
+                <div class="settings-row-control">
+                  <label class="toggle">
+                    <input type="checkbox" id="settings-public-toggle" aria-label="Make profile public" />
+                    <span></span>
+                  </label>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
+                  <strong>Shareable link</strong>
+                  <span>Anyone with this link can open your profile if it is public.</span>
+                </div>
+                <div class="settings-row-control" style="flex:1;max-width:380px;min-width:0">
+                  <input class="input" id="settings-share-input" type="text" readonly aria-label="Public profile link" style="min-width:0" />
+                  <button class="btn btn-soft btn-sm" id="settings-copy-link" type="button"><span data-icon="copy" data-size="13"></span>Copy</button>
+                </div>
+              </div>
+              <div class="settings-note">
+                <span data-icon="lock" data-size="14"></span>
+                <span>Firestore rules enforce this toggle server-side: private profiles cannot be read by anyone except you.</span>
+              </div>
+            </section>
+
+            <section class="settings-card" id="companion">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="brain" data-size="17"></span>
+                <div>
+                  <h2>Companion</h2>
+                  <p>Decide how long the coach waits before offering a nudge.</p>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
+                  <strong>Hint after idle</strong>
+                  <span>Companion watches for a pause in the editor, then offers the next hint layer with a visual preview.</span>
+                </div>
+                <div class="settings-row-control">
+                  <select class="select" id="settings-idle-select" aria-label="Companion idle threshold">
+                    <option value="30">30 seconds</option>
+                    <option value="45">45 seconds</option>
+                    <option value="60">60 seconds</option>
+                    <option value="90">90 seconds</option>
+                    <option value="120">120 seconds</option>
+                  </select>
+                </div>
+              </div>
+              <div class="settings-note">
+                <span data-icon="lightbulb" data-size="14"></span>
+                <span>Hint usage is still recorded per problem, so hint-assisted solves stay visibly distinct in your stats.</span>
+              </div>
+            </section>
+
+            <section class="settings-card" id="account">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="lock" data-size="17"></span>
+                <div>
+                  <h2>Account</h2>
+                  <p>Sign-in, password, and sync details.</p>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
+                  <strong>Email</strong>
+                  <span id="settings-email">you@example.com</span>
+                </div>
+                <div class="settings-row-control">
+                  <span class="chip" id="settings-account-mode">Cloud</span>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
+                  <strong>Password</strong>
+                  <span>We will email you a secure reset link.</span>
+                </div>
+                <div class="settings-row-control">
+                  <button class="btn btn-ghost btn-sm" id="settings-reset-password" type="button"><span data-icon="mail" data-size="13"></span>Send reset link</button>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
+                  <strong>Cloud sync</strong>
+                  <span id="settings-sync-copy">Checking for unsynced changes…</span>
+                </div>
+                <div class="settings-row-control">
+                  <button class="btn btn-soft btn-sm" id="settings-sync-now" type="button"><span data-icon="refresh" data-size="13"></span>Sync now</button>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
+                  <strong>Sign out</strong>
+                  <span>Your local progress stays on this device.</span>
+                </div>
+                <div class="settings-row-control">
+                  <button class="btn btn-ghost btn-sm" id="settings-signout" type="button"><span data-icon="logout" data-size="13"></span>Sign out</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-card danger-card" id="danger">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="refresh" data-size="17"></span>
+                <div>
+                  <h2>Data &amp; reset</h2>
+                  <p>Take a copy of your history, or start the roadmap over.</p>
+                </div>
+              </div>
+              <div class="danger-row">
+                <div class="danger-row-copy">
+                  <strong>Export your data</strong>
+                  <span>Download a JSON snapshot of your profile, solved records, and activity.</span>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="settings-export" type="button"><span data-icon="external" data-size="13"></span>Export JSON</button>
+              </div>
+              <div class="danger-row">
+                <div class="danger-row-copy">
+                  <strong>Reset all progress</strong>
+                  <span>Clears solved problems, streaks, heatmap, and activity. Your profile and privacy settings are kept.</span>
+                </div>
+                <button class="btn btn-danger btn-sm" id="settings-reset-progress" type="button"><span data-icon="reset" data-size="13"></span>Reset progress</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/pages/settings.js"></script>
+</body>
+</html>

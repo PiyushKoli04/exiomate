@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Your AlgoVerse overview: streak, roadmap progress, recent activity, and today's plan." />
+  <meta name="theme-color" content="#f2eee6" />
+  <title>Overview — AlgoVerse</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/visualizer.css" />
+  <link rel="stylesheet" href="assets/css/pages.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content">
+      <div class="dash-page">
+        <div class="dash-head">
+          <div class="dash-head-main">
+            <div class="dash-eyebrow">
+              <span data-icon="calendar" data-size="13"></span>
+              <span id="dash-date">Today</span>
+              <span class="chip" id="dash-demo-chip" hidden>Demo mode</span>
+            </div>
+            <h1>Overview</h1>
+            <p><span id="dash-greeting">Welcome back</span>, <span id="dash-name">learner</span>. <span id="dash-subline">One clear step beats ten vague ones.</span></p>
+          </div>
+          <div class="dash-head-actions">
+            <a class="btn btn-ghost btn-sm" href="progress.html">
+              <span data-icon="progress" data-size="15"></span> View progress
+            </a>
+            <a class="btn btn-primary btn-sm" id="dash-continue" href="roadmap.html">
+              Continue learning <span data-icon="arrow-right" data-size="15"></span>
+            </a>
+          </div>
+        </div>
+
+        <div class="dash-stat-grid">
+          <article class="dash-stat dark">
+            <div class="dash-stat-top">
+              <span class="dash-stat-label">Current streak</span>
+              <span class="dash-stat-icon" data-icon="flame" data-size="16"></span>
+            </div>
+            <div class="dash-stat-value"><span id="stat-streak">0</span><small id="stat-streak-unit">days</small></div>
+            <div class="dash-stat-sub"><span data-icon="zap" data-size="11"></span><span id="stat-streak-caption">Start with level one today</span></div>
+            <div class="dash-week" id="stat-week-bars"></div>
+            <span class="dash-stat-flame" data-icon="flame" data-size="82"></span>
+          </article>
+
+          <article class="dash-stat">
+            <div class="dash-stat-top">
+              <span class="dash-stat-label">Problems solved</span>
+              <span class="dash-stat-icon" data-icon="check-circle" data-size="16"></span>
+            </div>
+            <div class="dash-stat-value"><span id="stat-solved">0</span><small id="stat-solved-total">/ 36</small></div>
+            <div class="dash-stat-sub" id="stat-solved-sub"><span data-icon="target" data-size="11"></span>Your first solve is waiting</div>
+            <div class="dash-stat-meter">
+              <div class="dash-meter-row" id="stat-diff-row"></div>
+              <small id="stat-diff-label">Easy 0 · Medium 0 · Hard 0</small>
+            </div>
+          </article>
+
+          <article class="dash-stat">
+            <div class="dash-stat-top">
+              <span class="dash-stat-label">Roadmap progress</span>
+              <span class="dash-stat-icon" data-icon="roadmap" data-size="16"></span>
+            </div>
+            <div class="dash-stat-value"><span id="stat-roadmap">0</span><small>%</small></div>
+            <div class="dash-stat-sub"><span data-icon="layers" data-size="11"></span><span id="stat-roadmap-sub">Level 1 of 16 is open</span></div>
+            <div class="dash-stat-meter">
+              <div class="dash-meter-row" id="stat-roadmap-row"></div>
+              <small id="stat-roadmap-label">16 levels · 36 challenges</small>
+            </div>
+          </article>
+
+          <article class="dash-stat">
+            <div class="dash-stat-top">
+              <span class="dash-stat-label">This week</span>
+              <span class="dash-stat-icon" data-icon="chart" data-size="16"></span>
+            </div>
+            <div class="dash-stat-value"><span id="stat-week-actions">0</span><small>actions</small></div>
+            <div class="dash-stat-sub"><span data-icon="check" data-size="11"></span><span id="stat-week-sub">No activity yet this week</span></div>
+            <div class="dash-week" id="stat-week-mini"></div>
+          </article>
+        </div>
+
+        <div class="dash-layout">
+          <div class="dash-main">
+            <section class="dash-card">
+              <div class="dash-card-head">
+                <div>
+                  <h2>Roadmap progress</h2>
+                  <p>Your path from execution flow to advanced structures.</p>
+                </div>
+                <a href="roadmap.html">View roadmap <span data-icon="chevron-right" data-size="12"></span></a>
+              </div>
+              <div class="roadmap-overview">
+                <div class="roadmap-ring" id="dash-roadmap-ring" style="--progress:0">
+                  <div class="roadmap-ring-inner">
+                    <b id="dash-roadmap-percent">0%</b>
+                    <span>complete</span>
+                  </div>
+                </div>
+                <div>
+                  <div class="roadmap-steps" id="dash-roadmap-steps"></div>
+                  <div class="roadmap-meta-row">
+                    <span id="dash-roadmap-count">0 of 16 levels complete</span>
+                    <span id="dash-roadmap-challenges">0 of 36 challenges solved</span>
+                  </div>
+                  <div class="roadmap-next" id="dash-roadmap-next" hidden>
+                    <span class="roadmap-next-num" id="dash-next-num">01</span>
+                    <div>
+                      <strong id="dash-next-title">Next topic</strong>
+                      <span id="dash-next-caption">Pick up where you left off</span>
+                    </div>
+                    <a class="btn btn-soft btn-sm" id="dash-next-link" href="roadmap.html">Open</a>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="dash-card activity-card">
+              <div id="dashboard-heatmap" aria-label="Work activity heatmap"></div>
+            </section>
+
+            <section class="dash-card">
+              <div class="dash-card-head">
+                <div>
+                  <h2>Recent wins</h2>
+                  <p>Solved problems and practice activity, newest first.</p>
+                </div>
+                <a href="progress.html">All activity <span data-icon="chevron-right" data-size="12"></span></a>
+              </div>
+              <div class="timeline-list" id="dashboard-timeline"></div>
+            </section>
+          </div>
+
+          <aside class="dash-side">
+            <section class="plan-card">
+              <span class="eyebrow"><span data-icon="target" data-size="12"></span>Today’s plan</span>
+              <div class="plan-card-head" style="margin-top:8px">
+                <div>
+                  <h3>Small, finishable steps</h3>
+                  <p id="plan-date">A calm 20 minutes</p>
+                </div>
+                <span class="plan-count" id="plan-count">0/3</span>
+              </div>
+              <div class="plan-list" id="dashboard-plan"></div>
+              <div class="plan-foot">
+                <div class="progress-track"><div class="progress-fill" id="plan-progress" style="width:0%"></div></div>
+                <span id="plan-caption">Let’s begin</span>
+              </div>
+            </section>
+
+            <section class="streak-card">
+              <div class="streak-card-top">
+                <div>
+                  <h3>Active streak</h3>
+                  <div class="streak-days"><b id="dash-streak-days">0</b><span>day<span id="dash-streak-plural"></span></span></div>
+                </div>
+                <span data-icon="flame" data-size="24"></span>
+              </div>
+              <div class="streak-week" id="dash-streak-week"></div>
+              <p class="streak-note" id="dash-streak-note">Your longest streak is 0 days.</p>
+            </section>
+
+            <section class="dash-card mini-goal">
+              <h3 id="goal-title">Next milestone</h3>
+              <p id="goal-copy">Solve your first three problems to open the next difficulty band.</p>
+              <div class="progress-track"><div class="progress-fill" id="goal-progress" style="width:0%"></div></div>
+              <div class="mini-goal-foot">
+                <span id="goal-count">0 / 3 solved</span>
+                <a href="practice.html" id="goal-link">Practice <span data-icon="chevron-right" data-size="11"></span></a>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/pages/dashboard.js"></script>
+</body>
+</html>

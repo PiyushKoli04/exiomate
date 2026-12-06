@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="The full AlgoVerse roadmap: 16 levels from foundations to advanced data structures." />
+  <meta name="theme-color" content="#f2eee6" />
+  <title>Roadmap — AlgoVerse</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/pages.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content">
+      <div class="roadmap-page">
+        <section class="roadmap-banner">
+          <div class="roadmap-banner-copy">
+            <span class="eyebrow"><span data-icon="roadmap" data-size="13"></span>The full path</span>
+            <h1>One roadmap. Sixteen levels.</h1>
+            <p>Each level introduces one mental model, one visualizer, and a small set of problems. Finish the level to make the next one feel obvious — not lucky.</p>
+            <div class="roadmap-banner-stats">
+              <div><b id="roadmap-levels-done">0 / 16</b><span>levels complete</span></div>
+              <div><b id="roadmap-solved">0 / 36</b><span>challenges solved</span></div>
+              <div><b id="roadmap-next-level">Level 1</b><span>next up</span></div>
+            </div>
+          </div>
+          <div class="roadmap-ring" id="roadmap-hero-ring" style="--progress:0">
+            <div class="roadmap-ring-inner">
+              <b id="roadmap-hero-percent">0%</b>
+              <span>complete</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="roadmap-resume">
+          <span class="roadmap-resume-icon" data-icon="play" data-size="17"></span>
+          <div class="roadmap-resume-copy">
+            <strong id="roadmap-resume-title">Start with Foundations &amp; Big-O</strong>
+            <span id="roadmap-resume-caption">18 minutes · execution flow</span>
+          </div>
+          <a class="btn btn-primary btn-sm" id="roadmap-resume-link" href="topic.html?topic=foundations">
+            Continue <span data-icon="arrow-right" data-size="14"></span>
+          </a>
+        </div>
+
+        <div class="roadmap-toolbar" style="margin-top:20px">
+          <div class="roadmap-toolbar-copy">
+            <h2>Your levels</h2>
+            <p id="roadmap-result-count">16 levels · all topics</p>
+          </div>
+          <div class="roadmap-tools">
+            <div class="segmented" role="group" aria-label="Filter levels">
+              <button class="segment is-active" type="button" data-filter="all">All</button>
+              <button class="segment" type="button" data-filter="progress">In progress</button>
+              <button class="segment" type="button" data-filter="complete">Complete</button>
+              <button class="segment" type="button" data-filter="new">New</button>
+            </div>
+            <label class="roadmap-search">
+              <span data-icon="search" data-size="15"></span>
+              <input class="input" id="roadmap-search" type="search" placeholder="Find a topic" autocomplete="off" />
+            </label>
+          </div>
+        </div>
+
+        <div class="roadmap-grid" id="roadmap-grid"></div>
+        <div class="empty-state" id="roadmap-empty" hidden style="margin-top:14px">
+          <span data-icon="search" data-size="24"></span>
+          <strong>No levels match that search</strong>
+          <p>Try a broader term like “trees”, “sorting”, or reset the filters.</p>
+          <button class="btn btn-ghost btn-sm" type="button" id="roadmap-reset">Reset filters</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/pages/roadmap.js"></script>
+</body>
+</html>

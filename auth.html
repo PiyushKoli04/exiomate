@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Sign in to AlgoVerse and continue your visual DSA roadmap." />
+  <meta name="theme-color" content="#f2eee6" />
+  <title>Sign in — AlgoVerse</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/pages.css" />
+</head>
+<body class="auth-page">
+  <div class="auth-shell">
+    <aside class="auth-aside">
+      <a class="brand" href="index.html" aria-label="Back to AlgoVerse home">
+        <span class="brand-mark" data-icon="sparkles" data-size="20"></span>
+        <span class="brand-word">Algo<span>Verse</span></span>
+      </a>
+      <div class="auth-aside-copy">
+        <span class="eyebrow" style="color:#f0a078">Your next level</span>
+        <h2 style="margin-top:12px">Algorithms stop being abstract here.</h2>
+        <p>Sign in to keep your streak, revisit solved problems, and pick up exactly where your mental model left off.</p>
+        <div class="auth-feature-list">
+          <div class="auth-feature"><span class="auth-feature-icon" data-icon="play" data-size="14"></span>Step-through visualizers for 12 structures</div>
+          <div class="auth-feature"><span class="auth-feature-icon" data-icon="brain" data-size="14"></span>Companion hints that meet you where you are</div>
+          <div class="auth-feature"><span class="auth-feature-icon" data-icon="progress" data-size="14"></span>Streaks, heatmaps, and topic mastery</div>
+          <div class="auth-feature"><span class="auth-feature-icon" data-icon="shield" data-size="14"></span>Local-first storage with optional cloud sync</div>
+        </div>
+      </div>
+      <div class="auth-aside-foot">
+        <span data-icon="lightbulb" data-size="14"></span>
+        Small steps, repeated daily, compound quickly.
+      </div>
+    </aside>
+
+    <main class="auth-main">
+      <div class="auth-main-inner">
+        <div class="auth-top">
+          <a class="brand" href="index.html" aria-label="AlgoVerse home">
+            <span class="brand-mark" data-icon="sparkles" data-size="18"></span>
+            <span class="brand-word">Algo<span>Verse</span></span>
+          </a>
+          <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"></button>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button class="auth-tab is-active" data-auth-tab="signin" role="tab" aria-selected="true" type="button">Sign in</button>
+          <button class="auth-tab" data-auth-tab="signup" role="tab" aria-selected="false" type="button">Create account</button>
+        </div>
+
+        <h1 class="auth-title" id="auth-title">Welcome back.</h1>
+        <p class="auth-subtitle" id="auth-subtitle">Pick up your roadmap exactly where you left it.</p>
+
+        <div class="auth-error" id="auth-error" role="alert">
+          <span data-icon="info" data-size="15"></span>
+          <span data-error-text></span>
+        </div>
+        <div class="auth-notice" id="auth-notice" role="status">
+          <span data-icon="check-circle" data-size="15"></span>
+          <span data-notice-text></span>
+        </div>
+
+        <button class="btn btn-google btn-block auth-google" id="google-signin" type="button">
+          <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
+            <path fill="#EA4335" d="M9 3.48c1.69 0 3.21.58 4.4 1.71l3.28-3.28C14.73.72 12.12 0 9 0 5.48 0 2.44 2.02.96 4.96l3.82 2.96C5.5 4.94 7.09 3.48 9 3.48z" />
+            <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84c-.21 1.12-.84 2.07-1.79 2.71l3.46 2.68c2.03-1.87 3.13-4.63 3.13-7.03z" />
+            <path fill="#FBBC05" d="M4.78 10.92A5.4 5.4 0 0 1 4.5 9c0-.67.1-1.32.28-1.92L.96 4.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l3.82-2.12z" />
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-3.46-2.68c-.96.65-2.2 1.04-3.5 1.04-1.91 0-3.5-1.46-4.22-3.44l-3.82 2.96C2.44 15.98 5.48 18 9 18z" />
+          </svg>
+          <span data-google-label>Continue with Google</span>
+        </button>
+
+        <div class="auth-divider"><span>or use email</span></div>
+
+        <form class="auth-form" id="auth-form" novalidate>
+          <label class="field" id="name-field" hidden>
+            <span>Your name</span>
+            <input class="input" id="auth-name" name="name" type="text" autocomplete="name" placeholder="Haresh" maxlength="40" />
+          </label>
+          <label class="field">
+            <span>Email address</span>
+            <input class="input" id="auth-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <span class="password-wrap">
+              <input class="input" id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required />
+              <button class="password-toggle" data-password-toggle type="button" aria-label="Show password">
+                <span data-icon="eye" data-size="17"></span>
+              </button>
+            </span>
+          </label>
+          <label class="field" id="confirm-field" hidden>
+            <span>Confirm password</span>
+            <span class="password-wrap">
+              <input class="input" id="auth-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Repeat your password" minlength="6" />
+              <button class="password-toggle" data-password-toggle type="button" aria-label="Show password confirmation">
+                <span data-icon="eye" data-size="17"></span>
+              </button>
+            </span>
+          </label>
+
+          <div class="auth-row">
+            <label id="remember-wrap"><input type="checkbox" id="auth-remember" checked /> Keep me signed in</label>
+            <button class="btn-link" id="forgot-password" type="button">Forgot password?</button>
+          </div>
+
+          <button class="btn btn-primary btn-lg btn-block auth-submit" id="auth-submit" type="submit">Sign in</button>
+        </form>
+
+        <p class="auth-switch">
+          <span id="auth-switch-text">New to AlgoVerse?</span>
+          <button type="button" id="auth-switch-btn">Create an account</button>
+        </p>
+
+        <div class="demo-note" id="demo-note" hidden>
+          <span data-icon="info" data-size="14"></span>
+          <span><strong>Demo mode is active.</strong> Email accounts and progress stay in this browser. Google sign-in becomes available once Firebase is configured.</span>
+        </div>
+
+        <p class="auth-legal">By continuing you agree to learn deliberately and keep your streak alive.</p>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/pages/auth-page.js"></script>
+</body>
+</html>

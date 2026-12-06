@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="A public AlgoVerse profile: streaks, solved problems, heatmap, and badges." />
+  <meta name="theme-color" content="#f2eee6" />
+  <title>Profile — AlgoVerse</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/visualizer.css" />
+  <link rel="stylesheet" href="assets/css/pages.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content">
+      <div class="profile-page" id="profile-root">
+        <div class="profile-loading" id="profile-loading" aria-label="Loading profile">
+          <div class="skeleton" style="height:150px"></div>
+          <div class="skeleton" style="height:82px"></div>
+          <div class="skeleton" style="height:320px"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/pages/profile.js"></script>
+</body>
+</html>

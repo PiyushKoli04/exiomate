@@ -1,0 +1,75 @@
+import { DSA_TRACK, DSA_TRACK_ID } from "./tracks/dsa.js";
+
+export const DEFAULT_TRACK_ID = DSA_TRACK_ID;
+export const TRACKS = [DSA_TRACK];
+
+const trackIndex = new Map(TRACKS.map((track) => [track.id, track]));
+const topicIndex = new Map();
+const problemIndex = new Map();
+
+for (const track of TRACKS) {
+  for (const topic of track.topics) {
+    if (!topicIndex.has(topic.id)) topicIndex.set(topic.id, topic);
+  }
+  for (const problem of track.problems) {
+    if (!problemIndex.has(problem.id)) problemIndex.set(problem.id, problem);
+  }
+}
+
+export function getTracks() {
+  return TRACKS.slice();
+}
+
+export function getTrack(trackId) {
+  return trackIndex.get(trackId) || null;
+}
+
+export function getActiveTrack(trackId = DEFAULT_TRACK_ID) {
+  return getTrack(trackId) || trackIndex.get(DEFAULT_TRACK_ID);
+}
+
+export function getTopic(topicId) {
+  return topicIndex.get(topicId) || null;
+}
+
+export function getProblem(problemId) {
+  return problemIndex.get(problemId) || null;
+}
+
+export function getProblemsForTopic(topicId) {
+  const topic = getTopic(topicId);
+  if (!topic) return [];
+  return (topic.problems || []).map((problemId) => problemIndex.get(problemId)).filter(Boolean);
+}
+
+export function getTopics(trackId = DEFAULT_TRACK_ID) {
+  return getActiveTrack(trackId).topics.slice();
+}
+
+export function getLevels(trackId = DEFAULT_TRACK_ID) {
+  return getActiveTrack(trackId).levels.slice();
+}
+
+export function getProblems(trackId = DEFAULT_TRACK_ID) {
+  return getActiveTrack(trackId).problems.slice();
+}
+
+export function getProblemNeighbours(topicId, problemId) {
+  const list = getProblemsForTopic(topicId);
+  const index = list.findIndex((problem) => problem.id === problemId);
+  return {
+    previous: index > 0 ? list[index - 1] : null,
+    next: index >= 0 && index < list.length - 1 ? list[index + 1] : null,
+    index,
+    total: list.length,
+  };
+}
+
+export function getDifficultyStats(problemList = getProblems()) {
+  const stats = { easy: 0, medium: 0, hard: 0 };
+  for (const problem of problemList) {
+    const difficulty = String(problem.difficulty || "easy");
+    if (difficulty in stats) stats[difficulty] += 1;
+  }
+  return stats;
+}

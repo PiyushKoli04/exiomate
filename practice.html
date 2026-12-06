@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Practice a DSA problem in AlgoVerse with verified tests, a live visualizer, and layered companion hints." />
+  <meta name="theme-color" content="#f2eee6" />
+  <title>Practice — AlgoVerse</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/visualizer.css" />
+  <link rel="stylesheet" href="assets/css/pages.css" />
+</head>
+<body class="lesson-view practice-view">
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content lesson-page practice-page">
+      <div class="practice-page-inner">
+        <div class="practice-head">
+          <div class="practice-head-main">
+            <nav class="breadcrumbs" id="practice-breadcrumbs" aria-label="Breadcrumb">
+              <a href="roadmap.html">Roadmap</a>
+              <span data-icon="chevron-right" data-size="11"></span>
+              <a href="practice.html">Practice</a>
+            </nav>
+            <div class="practice-title-row">
+              <span class="mode-badge-slot" id="practice-mode-badge"></span>
+              <h1 id="problem-title">Loading problem…</h1>
+              <span class="badge-difficulty diff-easy" id="problem-difficulty">Easy</span>
+              <span class="solved-badge" id="problem-solved" hidden>
+                <span data-icon="check-circle" data-size="11"></span> Solved
+              </span>
+            </div>
+            <div class="practice-meta" id="practice-meta"></div>
+          </div>
+          <div class="practice-head-actions">
+            <a class="btn btn-ghost btn-sm" id="practice-prev" href="practice.html">
+              <span data-icon="arrow-left" data-size="14"></span> Previous
+            </a>
+            <a class="btn btn-ghost btn-sm" id="practice-next" href="practice.html">
+              Next <span data-icon="arrow-right" data-size="14"></span>
+            </a>
+            <button class="btn btn-ghost btn-sm" type="button" id="viz-toggle" aria-expanded="true" aria-controls="practice-viz-panel">
+              <span data-icon="eye" data-size="14"></span> Visualizer
+            </button>
+            <button class="btn btn-soft btn-sm" type="button" data-companion-open>
+              <span data-icon="companion" data-size="15"></span> Hints <span class="badge-count" id="hint-count">4</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="practice-banner" id="practice-banner" hidden>
+          <span data-icon="info" data-size="15"></span>
+          <span><b>Preview runtime.</b> AlgoVerse executes the Python subset live. Java and C starter files are provided for reference only.</span>
+        </div>
+
+        <div class="practice-grid" id="practice-grid">
+          <aside class="problem-panel">
+            <div class="practice-panel-head">
+              <span id="practice-step-badge"></span>
+              <span id="practice-step-label">Practice</span>
+            </div>
+            <div class="problem-scroll">
+              <div class="problem-pane" id="problem-description"></div>
+            </div>
+            <div class="problem-panel-foot">
+              <a id="problem-prev-link" href="practice.html"><span data-icon="arrow-left" data-size="13"></span> Previous</a>
+              <span class="muted" id="problem-position" style="font-size:.6rem">1 / 3</span>
+              <a id="problem-next-link" href="practice.html">Next <span data-icon="arrow-right" data-size="13"></span></a>
+            </div>
+          </aside>
+
+          <section class="workspace-col">
+            <section class="work-card editor-card">
+              <div class="work-card-head">
+                <div class="work-card-head-left">
+                  <span data-icon="code" data-size="16"></span>
+                  <strong>solution.py</strong>
+                  <span>Python subset</span>
+                </div>
+                <div class="work-card-head-right">
+                  <span class="work-lang-select"><span data-icon="code" data-size="12"></span> Python</span>
+                  <button class="work-icon-btn" type="button" id="reset-code" title="Reset to starter code" aria-label="Reset to starter code">
+                    <span data-icon="reset" data-size="15"></span>
+                  </button>
+                </div>
+              </div>
+              <div class="cm-host" id="practice-editor"></div>
+              <div class="editor-actionbar">
+                <div class="editor-actionbar-left" id="editor-status">
+                  <span data-icon="info" data-size="13"></span>
+                  <span>Write your solution, then run all tests.</span>
+                </div>
+                <div class="editor-actionbar-right">
+                  <span class="editor-kbd"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+                  <button class="btn btn-ghost btn-sm" type="button" id="run-trace">
+                    <span data-icon="play" data-size="13"></span> Trace
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="work-card result-card" id="result-card">
+              <div class="work-card-head">
+                <div class="work-card-head-left">
+                  <span data-icon="list" data-size="16"></span>
+                  <strong>Test results</strong>
+                  <span id="result-runtime">Not run yet</span>
+                </div>
+                <div class="work-card-head-right">
+                  <span class="chip" id="result-chip" hidden>0 / 0</span>
+                </div>
+              </div>
+              <div class="result-placeholder" id="result-placeholder">
+                <span data-icon="check-circle" data-size="18"></span>
+                <span>Run and check to see each test result here.</span>
+              </div>
+              <div id="test-summary"></div>
+              <div class="test-list" id="test-list"></div>
+              <div class="console-output" id="practice-console"></div>
+            </section>
+          </section>
+
+          <aside class="viz-work-card" id="practice-viz-panel">
+            <div class="work-card-head">
+              <div class="work-card-head-left">
+                <span data-icon="eye" data-size="16"></span>
+                <strong>Visualizer</strong>
+                <span id="practice-engine">Array</span>
+              </div>
+              <div class="work-card-head-right">
+                <button class="work-icon-btn" type="button" data-viz-toggle aria-label="Collapse visualizer" title="Collapse visualizer">
+                  <span data-icon="panel-right" data-size="15"></span>
+                </button>
+              </div>
+            </div>
+            <div class="viz-panel-body">
+              <div class="viz-stage" id="practice-viz" aria-live="polite"></div>
+              <div class="viz-controls" id="practice-controls"></div>
+              <div class="viz-description" id="practice-description">Run your code to generate a trace you can scrub through.</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="completion-overlay" id="completion-overlay" hidden>
+    <section class="completion-card" role="dialog" aria-modal="true" aria-labelledby="completion-title">
+      <button class="completion-close" type="button" id="completion-close" aria-label="Close completion card">
+        <span data-icon="close" data-size="17"></span>
+      </button>
+      <span class="completion-mark"><span data-icon="check" data-size="26"></span></span>
+      <span class="eyebrow">Practice complete</span>
+      <h2 id="completion-title">Every test passed.</h2>
+      <p id="completion-copy">The step is counted. Keep the lesson moving.</p>
+      <div class="completion-stats" id="completion-stats"></div>
+      <div class="completion-learned">
+        <span class="completion-label">What you just proved</span>
+        <ul id="completion-learned"></ul>
+      </div>
+      <div class="completion-actions">
+        <button class="btn btn-ghost btn-sm" type="button" id="completion-github" disabled title="GitHub push arrives in a later phase">
+          <span data-icon="github" data-size="15"></span> Push to GitHub <span class="coming-soon">soon</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" type="button" id="completion-stay">Keep reviewing</button>
+        <a class="btn btn-primary btn-sm" id="completion-next" href="roadmap.html">Next step</a>
+      </div>
+    </section>
+  </div>
+
+  <nav class="lesson-bar practice-lesson-bar" id="practice-lesson-bar" aria-label="Practice actions">
+    <div class="lesson-bar-inner">
+      <button class="btn btn-ghost btn-sm lesson-back" type="button" id="lesson-back">
+        <span data-icon="arrow-left" data-size="14"></span> Back
+      </button>
+      <div class="lesson-bar-context">
+        <span class="lesson-bar-badge" id="lesson-bar-badge"></span>
+        <div class="lesson-bar-copy">
+          <strong id="lesson-bar-title">Practice</strong>
+          <span id="lesson-bar-caption">Run and check</span>
+        </div>
+      </div>
+      <div class="lesson-bar-actions">
+        <span class="lesson-kbd"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+        <button class="btn btn-primary" type="button" id="lesson-primary">
+          <span data-icon="check-circle" data-size="15"></span> Run &amp; check
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="companion-root" id="companion-root">
+    <button class="companion-fab" id="companion-fab" type="button" aria-label="Open Companion hints" aria-expanded="false">
+      <span class="companion-fab-icon" data-icon="companion" data-size="18"></span>
+      <span class="companion-fab-copy">
+        <strong>Companion</strong>
+        <small>Stuck? Take one small hint.</small>
+      </span>
+      <span class="companion-fab-badge" id="companion-fab-badge">4</span>
+    </button>
+
+    <aside class="companion-drawer" id="companion-drawer" role="dialog" aria-modal="true" aria-label="Companion hints" aria-hidden="true">
+      <div class="companion-head">
+        <span class="companion-avatar" data-icon="companion" data-size="17"></span>
+        <div class="companion-head-copy">
+          <strong>Companion <span class="status-dot"></span></strong>
+          <span>Layered hints, never the full answer first</span>
+        </div>
+        <button class="companion-close" type="button" id="companion-close" aria-label="Close Companion">
+          <span data-icon="close" data-size="17"></span>
+        </button>
+      </div>
+      <div class="companion-body">
+        <div class="companion-status-card">
+          <div class="companion-status-head">
+            <span class="companion-status-label" id="companion-status-label"><i class="idle-dot"></i> <span>Working quietly</span></span>
+            <span class="companion-idle-timer" id="companion-idle-timer">60s</span>
+          </div>
+          <p class="companion-status-text" id="companion-status-text">I’ll stay quiet while you work. If you stall for a moment, I’ll offer a nudge.</p>
+          <div class="companion-idle-track"><i id="companion-idle-fill" style="width:0%"></i></div>
+        </div>
+
+        <div class="companion-message" id="companion-message">
+          <span data-icon="lightbulb" data-size="15"></span>
+          <span><strong>Try first.</strong> A hint is most useful after you have named what you are stuck on.</span>
+        </div>
+
+        <div class="companion-section-title">
+          <span>Hints</span>
+          <span id="companion-hint-count">0 / 4 revealed</span>
+        </div>
+        <div class="companion-hints" id="companion-hints"></div>
+
+        <div class="companion-actions">
+          <button class="btn btn-primary btn-sm" type="button" id="companion-reveal">
+            <span data-icon="lightbulb" data-size="13"></span> Reveal a hint
+          </button>
+          <button class="btn btn-ghost btn-sm" type="button" id="companion-preview" disabled>
+            <span data-icon="eye" data-size="13"></span> Preview state
+          </button>
+        </div>
+
+        <div id="companion-preview-host"></div>
+      </div>
+      <div class="companion-foot">
+        <span data-icon="clock" data-size="13"></span>
+        <span>Idle threshold: <b id="companion-threshold">60s</b></span>
+        <a href="settings.html">Change</a>
+      </div>
+    </aside>
+  </div>
+  <div class="companion-backdrop" id="companion-backdrop"></div>
+
+  <script type="module" src="assets/js/pages/practice.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+﻿import { tokenizeProgram, executePython } from "./core/interpreter.js";
+import { getProblem } from "./data/problems.js";
+const p = getProblem("valid-parentheses");
+console.log(p.solution);
+const res = executePython(p.solution, {functionName: p.functionName, args: ["()"]});
+console.log(res.error, res.output);
+console.log("--- fixed sanitize check");
+const src = p.solution;
+const tokens = tokenizeProgram(src);
+console.log(tokens.slice(0, 40).map(t => `${t.type}:${JSON.stringify(t.value)}@${t.line}`).join("  "));

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Your AlgoVerse progress: solved problems, streaks, accuracy, topic mastery, and full activity history." />
+  <meta name="theme-color" content="#f2eee6" />
+  <title>Progress — AlgoVerse</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/visualizer.css" />
+  <link rel="stylesheet" href="assets/css/pages.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content">
+      <div class="progress-page">
+        <section class="progress-hero">
+          <div class="progress-hero-copy">
+            <span class="eyebrow"><span data-icon="chart" data-size="13"></span>Your learning record</span>
+            <h1>Momentum, made visible.</h1>
+            <p>Every run, solve, and hint is counted locally the moment it happens. This page turns those small events into a picture you can act on.</p>
+            <div class="progress-hero-stats">
+              <div class="progress-hero-stat"><b id="hero-solved">0</b><span>problems solved</span></div>
+              <div class="progress-hero-stat"><b id="hero-streak">0 days</b><span>current streak</span></div>
+              <div class="progress-hero-stat"><b id="hero-accuracy">0%</b><span>attempt accuracy</span></div>
+              <div class="progress-hero-stat"><b id="hero-actions">0</b><span>total actions</span></div>
+            </div>
+          </div>
+          <div class="progress-hero-ring" id="progress-hero-ring" style="--progress:0">
+            <div class="progress-hero-ring-inner">
+              <b id="progress-hero-percent">0%</b>
+              <span>roadmap</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="progress-stat-grid">
+          <article class="progress-stat">
+            <span class="progress-stat-icon accent"><span data-icon="check-circle" data-size="16"></span></span>
+            <div class="progress-stat-copy"><b id="stat-solved">0</b><span id="stat-solved-sub">of 36 challenges</span></div>
+          </article>
+          <article class="progress-stat">
+            <span class="progress-stat-icon mint"><span data-icon="flame" data-size="16"></span></span>
+            <div class="progress-stat-copy"><b id="stat-streak">0</b><span>day current streak</span></div>
+          </article>
+          <article class="progress-stat">
+            <span class="progress-stat-icon gold"><span data-icon="calendar" data-size="16"></span></span>
+            <div class="progress-stat-copy"><b id="stat-longest">0</b><span>day longest streak</span></div>
+          </article>
+          <article class="progress-stat">
+            <span class="progress-stat-icon pink"><span data-icon="target" data-size="16"></span></span>
+            <div class="progress-stat-copy"><b id="stat-accuracy">0%</b><span id="stat-accuracy-sub">0 attempted problems</span></div>
+          </article>
+        </div>
+
+        <div class="progress-layout">
+          <div class="progress-main">
+            <section class="progress-card">
+              <div class="progress-card-head">
+                <div>
+                  <h2>Practice rhythm</h2>
+                  <p>Hover any cell to see the day. Switch between weekly, monthly, and yearly views.</p>
+                </div>
+                <a class="btn btn-ghost btn-sm" href="practice.html">Start a session <span data-icon="arrow-right" data-size="13"></span></a>
+              </div>
+              <div id="progress-heatmap" aria-label="Submission heatmap"></div>
+              <div class="activity-summary" id="progress-activity-summary"></div>
+            </section>
+
+            <section class="progress-card">
+              <div class="progress-card-head">
+                <div>
+                  <h2>Roadmap mastery</h2>
+                  <p>Where you are strong, and which level deserves the next block of focus.</p>
+                </div>
+                <a href="roadmap.html">Open roadmap <span data-icon="chevron-right" data-size="12"></span></a>
+              </div>
+              <div class="mastery-list" id="progress-mastery"></div>
+            </section>
+          </div>
+
+          <aside class="progress-side">
+            <section class="progress-card">
+              <div class="progress-card-head">
+                <div>
+                  <h2>By difficulty</h2>
+                  <p>Solved out of every problem in the curriculum.</p>
+                </div>
+              </div>
+              <div class="difficulty-grid" id="progress-difficulty"></div>
+            </section>
+
+            <section class="progress-card">
+              <div class="progress-card-head">
+                <div>
+                  <h2>Recent solves</h2>
+                  <p>Newest wins first.</p>
+                </div>
+              </div>
+              <div class="recent-list" id="progress-recent"></div>
+            </section>
+
+            <section class="progress-card">
+              <div class="progress-card-head">
+                <div>
+                  <h2>Badges</h2>
+                  <p>Milestones you have already earned.</p>
+                </div>
+              </div>
+              <div class="achievement-grid" id="progress-badges"></div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/pages/progress.js"></script>
+</body>
+</html>
