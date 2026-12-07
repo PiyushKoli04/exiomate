@@ -1,4 +1,6 @@
 ﻿import { getTracks, getTrack, getTopic, getProblem, getProblemsForTopic } from "./data/catalog.js";
+import { getIllustration, getIllustrationTopicIds, ILLUSTRATION_TEMPLATES } from "./data/illustrations/index.js";
+import { renderTopicIllustration } from "./assets/js/illustrations/render-illustration.js";
 import { executePython, deepEqual, unorderedEqual } from "./core/interpreter.js";
 
 const tracks = getTracks();
@@ -33,6 +35,37 @@ if (getProblemsForTopic("foundations").map((problem) => problem.id).join(",") !=
 }
 console.log(`Catalog: ${catalogFailures.length ? `${catalogFailures.length} failed checks` : `${tracks.length} track, ${dsa.topics.length} topics, ${dsa.problems.length} problems passed`}`);
 for (const failure of catalogFailures) console.log(`CATALOG FAIL ${failure}`);
+
+const illustrationFailures = [];
+const requiredIllustrationTopics = [
+  "python-basics",
+  "linked-lists",
+  "arrays-strings",
+  "stacks-queues",
+  "python-functions",
+];
+for (const topicId of requiredIllustrationTopics) {
+  if (!getIllustration(topicId)) illustrationFailures.push(`${topicId} is missing its first-rollout illustration`);
+}
+for (const topicId of getIllustrationTopicIds()) {
+  const topic = getTopic(topicId);
+  const illustration = getIllustration(topicId);
+  if (!topic) illustrationFailures.push(`${topicId} has an illustration but no topic`);
+  if (!ILLUSTRATION_TEMPLATES.includes(illustration?.template)) illustrationFailures.push(`${topicId} uses an unknown template`);
+  if (!Array.isArray(illustration?.panels) || !illustration.panels.length) {
+    illustrationFailures.push(`${topicId} has no illustration panels`);
+    continue;
+  }
+  for (const [index, panel] of illustration.panels.entries()) {
+    if (!Array.isArray(panel.labels) || !Array.isArray(panel.values)) illustrationFailures.push(`${topicId} panel ${index + 1} is missing labels or values`);
+    if (typeof panel.caption !== "string" || !panel.caption.trim()) illustrationFailures.push(`${topicId} panel ${index + 1} has no caption`);
+  }
+  const markup = renderTopicIllustration(topicId, { instanceId: `test-${topicId}` });
+  if (!markup.includes("storybook-figure") || !markup.includes("storybook-caption")) illustrationFailures.push(`${topicId} did not render a complete illustration`);
+  if (markup.includes("undefined")) illustrationFailures.push(`${topicId} rendered an undefined value`);
+}
+console.log(`Illustrations: ${illustrationFailures.length ? `${illustrationFailures.length} failed checks` : `${getIllustrationTopicIds().length} topics across ${ILLUSTRATION_TEMPLATES.length} templates passed`}`);
+for (const failure of illustrationFailures) console.log(`ILLUSTRATION FAIL ${failure}`);
 let pass = 0;
 let fail = 0;
 let total = 0;

@@ -1,7 +1,17 @@
 import { initAppPage } from "../app.js";
-import { getActiveTrack, getProblem, getProblemsForTopic } from "../../../data/catalog.js";
+import { getProblem, getProblemsForTopic } from "../../../data/catalog.js";
 import { getProfile, getSolved, getSolvedIds, heatmapCounts, isSolved, streakInfo } from "../../../firebase/firestore.js";
 import { renderHeatmap } from "../heatmap.js";
+import {
+  getContinueTarget,
+  getTrackLessonStates,
+  isTopicLocked,
+  lessonStepHref,
+  premiumHref,
+} from "../lesson-flow.js";
+import { modeCountsMarkup } from "../lesson-ui.js";
+import { modeMeta } from "../lesson-state.js";
+import { activeTrack } from "../track-context.js";
 import {
   $,
   escapeHTML,
@@ -16,7 +26,7 @@ import {
   toast,
 } from "../utils.js";
 
-const ACTIVE_TRACK = getActiveTrack();
+const ACTIVE_TRACK = activeTrack();
 const { levels: LEVELS, topics: TOPICS, problems: PROBLEMS } = ACTIVE_TRACK;
 
 const boot = await initAppPage({ active: "dashboard" });
@@ -78,6 +88,9 @@ function initDashboard() {
   const nextTopic = firstUnsolvedTopic();
   const nextLevel = nextTopic?.level || LEVELS.length;
   const currentLevel = LEVELS.find((level) => level.id === nextLevel) || LEVELS[0];
+  const continueTarget = getContinueTarget(ACTIVE_TRACK);
+
+  renderContinueHero(continueTarget);
 
   $("#stat-streak").textContent = streak.current;
   $("#stat-streak-unit").textContent = plural(streak.current, "day");
@@ -134,7 +147,6 @@ function initDashboard() {
       : "Explore the topic one more time";
     $("#dash-next-link").href = nextProblem ? `practice.html?problem=${encodeURIComponent(nextProblem.id)}` : `topic.html?topic=${encodeURIComponent(nextTopic.id)}`;
     $("#dash-next-link").textContent = nextProblem ? "Practice" : "Review";
-    $("#dash-continue").href = `topic.html?topic=${encodeURIComponent(nextTopic.id)}`;
   } else {
     nextBlock.hidden = true;
   }
@@ -147,9 +159,49 @@ function initDashboard() {
   });
 
   renderTimeline();
-  renderPlan({ heatmap, nextTopic, solvedCount });
+  renderPlan({ heatmap, continueTarget, solvedCount });
   renderStreak({ streak, heatmap, weekKeys });
   renderGoal({ solvedCount, nextTopic });
+}
+
+function renderContinueHero(target) {
+  const title = $("#dash-hero-title");
+  const eyebrow = $("#dash-hero-eyebrow");
+  const meta = $("#dash-hero-meta");
+  const modes = $("#dash-hero-modes");
+  const time = $("#dash-hero-minutes");
+  const link = $("#dash-hero-link");
+  const note = $("#dash-hero-note");
+  if (!target || !target.topic) {
+    eyebrow.textContent = "Track complete";
+    title.textContent = "You finished every lesson in this track.";
+    meta.textContent = "Switch tracks or revisit a favourite topic.";
+    modes.innerHTML = "";
+    time.textContent = "— min";
+    link.textContent = "Browse tracks";
+    link.href = "tracks.html";
+    note.textContent = "";
+    return;
+  }
+  const step = target.step;
+  const mode = modeMeta(step?.mode);
+  const minutes = step?.minutes || target.topic.minutes || 10;
+  eyebrow.textContent = target.locked ? "Next module is premium" : "Continue";
+  title.textContent = target.locked ? target.topic.title : step?.title || target.topic.title;
+  meta.textContent = `${target.topic.title} · ${mode.label} · ${minutes} min`;
+  modes.innerHTML = modeCountsMarkup(target.state, { compact: true });
+  time.textContent = `${minutes} min`;
+  link.textContent = target.locked
+    ? "Unlock module"
+    : step?.mode === "practice"
+      ? "Start problem"
+      : step?.mode === "interact"
+        ? "Try it"
+        : "Continue";
+  link.href = target.href;
+  note.textContent = target.state.complete
+    ? "This lesson is complete. Continue to the next one."
+    : `${target.state.completedSteps} of ${target.state.totalSteps} lesson steps complete`;
 }
 
 function renderTimeline() {
@@ -183,34 +235,47 @@ function renderTimeline() {
     .join("");
 }
 
-function renderPlan({ heatmap, nextTopic, solvedCount }) {
+function renderPlan({ heatmap, continueTarget, solvedCount }) {
   const today = todayKey();
   const solvedToday = Number(heatmap[today]) > 0;
-  const demoKey = nextTopic ? `algoverse:demo-seen:${nextTopic.id}` : "";
-  let demoSeen = false;
-  try {
-    demoSeen = Boolean(demoKey && sessionStorage.getItem(demoKey));
-  } catch {
-    demoSeen = false;
-  }
+  const rows = getTrackLessonStates(ACTIVE_TRACK);
+  const stepFor = (row, mode) => row?.state.steps.find((step) => step.mode === mode) || null;
+
+  let interactRow = rows.find((row) => {
+    const step = stepFor(row, "interact");
+    return step && !step.done;
+  }) || rows.find((row) => stepFor(row, "interact")) || rows[0];
+
+  let practiceRow = rows.find((row) => {
+    const step = stepFor(row, "practice");
+    return step && !step.done;
+  }) || rows.find((row) => stepFor(row, "practice")) || rows[0];
+
+  const planHref = (row, step) => {
+    if (!row?.topic || !step) return "roadmap.html";
+    return isTopicLocked(ACTIVE_TRACK, row.topic, { state: row.state }) ? premiumHref(row.topic) : lessonStepHref(row.topic, step);
+  };
+
+  const interactStep = stepFor(interactRow, "interact");
+  const practiceStep = stepFor(practiceRow, "practice");
   const items = [
     {
-      done: true,
-      title: "Show up and check the roadmap",
-      note: "Two minutes of orientation counts.",
-      href: "roadmap.html",
+      done: Boolean(continueTarget?.step?.done),
+      title: continueTarget?.step ? continueTarget.step.title : "Pick your next lesson",
+      note: continueTarget?.step ? `${continueTarget.topic.title} · ${continueTarget.step.label}` : "Open the tracks page and choose a path.",
+      href: continueTarget?.href || "tracks.html",
     },
     {
-      done: solvedToday,
-      title: "Solve one problem today",
-      note: solvedToday ? "Today is already on the board." : "One is enough. Depth over volume.",
-      href: solvedToday ? "progress.html" : "practice.html",
+      done: Boolean(interactStep?.done),
+      title: interactStep ? `${interactRow.topic.title}: ${interactStep.title}` : "Try a visualizer",
+      note: interactStep ? "Run the trace once and watch the idea move." : "Open any topic to explore its demo.",
+      href: planHref(interactRow, interactStep),
     },
     {
-      done: demoSeen,
-      title: nextTopic ? `Watch the ${nextTopic.title} demo` : "Revisit a favourite visualizer",
-      note: nextTopic ? "Scrub the trace before writing code." : "A second pass often reveals something new.",
-      href: nextTopic ? `topic.html?topic=${encodeURIComponent(nextTopic.id)}` : "roadmap.html",
+      done: Boolean(practiceStep?.done),
+      title: practiceStep ? `${practiceRow.topic.title}: ${practiceStep.title}` : "Open a practice problem",
+      note: practiceStep ? "Pass every test to finish the step." : "Choose a problem from the practice page.",
+      href: planHref(practiceRow, practiceStep),
     },
   ];
   $("#plan-date").textContent = solvedCount ? `${solvedCount} total solves · stay curious` : "A calm 20 minutes";

@@ -36,19 +36,63 @@ export function mountVizControls({ container, session, speeds = [0.5, 1, 1.5, 2,
   progress.append(range);
 
   const counter = el("span", "viz-counter", "0 / 0");
+  const metrics = el("div", "viz-metrics");
+  const metric = (label) => {
+    const chip = el("span", "viz-metric");
+    const value = el("b", "", "0");
+    chip.append(value, document.createTextNode(label));
+    return { chip, value };
+  };
+  const visits = metric("visits");
+  const writes = metric("writes");
+  const swaps = metric("swaps");
+  metrics.append(visits.chip, writes.chip, swaps.chip);
   const speedWrap = el("label", "viz-speed");
   if (labels) speedWrap.append(el("span", "", "Speed"));
   const select = el("select");
   select.setAttribute("aria-label", "Playback speed");
   speeds.forEach((speed) => {
-    const option = el("option", "", `${speed}×`);
+    const option = el("option", "", `${speed}A-`);
     option.value = String(speed);
     if (speed === 1) option.selected = true;
     select.append(option);
   });
   speedWrap.append(select);
 
-  container.append(buttons, progress, counter, speedWrap);
+  container.append(buttons, progress, counter, metrics, speedWrap);
+
+  const VISIT_TYPES = new Set(["ARRAY_COMPARE", "GRAPH_VISIT", "TREE_VISIT", "FUNCTION_CALL"]);
+  const WRITE_TYPES = new Set([
+    "ARRAY_WRITE",
+    "STACK_PUSH",
+    "STACK_POP",
+    "QUEUE_ENQUEUE",
+    "QUEUE_DEQUEUE",
+    "NODE_INSERT",
+    "NODE_DELETE",
+    "MAP_SET",
+    "SET_UPDATE",
+    "DP_SET",
+    "HEAP_PUSH",
+    "HEAP_POP",
+    "TREE_STRUCTURE",
+  ]);
+
+  function paintMetrics(index) {
+    const events = session.events || [];
+    let visitCount = 0;
+    let writeCount = 0;
+    let swapCount = 0;
+    for (let i = 0; i <= index && i < events.length; i += 1) {
+      const type = events[i]?.type;
+      if (VISIT_TYPES.has(type)) visitCount += 1;
+      else if (WRITE_TYPES.has(type)) writeCount += 1;
+      else if (type === "ARRAY_SWAP") swapCount += 1;
+    }
+    visits.value.textContent = String(visitCount);
+    writes.value.textContent = String(writeCount);
+    swaps.value.textContent = String(swapCount);
+  }
 
   let destroyed = false;
   const previousState = session.onStateChange;
@@ -71,6 +115,7 @@ export function mountVizControls({ container, session, speeds = [0.5, 1, 1.5, 2,
     range.value = String(Math.min(index, Math.max(-1, total - 1)));
     range.disabled = total === 0;
     counter.textContent = `${Math.max(0, Math.min(total, index + 1))} / ${total}`;
+    paintMetrics(index);
     container.classList.toggle("is-playing", Boolean(summary.playing));
     container.classList.toggle("is-empty", total === 0);
   }

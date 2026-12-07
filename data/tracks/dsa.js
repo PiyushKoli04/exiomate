@@ -83,4 +83,31 @@ export const DSA_TRACK = {
   problems,
   premiumTopicIds: topics.filter((topic) => topic.level > 8).map((topic) => topic.id),
   githubRepoName: "exiomate-dsa",
+  placementQuestions: [
+    {
+      question: "Which operation is O(1) on a Python list?",
+      options: ["Insert at the front", "Read by index", "Delete by value", "Find the maximum"],
+      answer: 1,
+    },
+    {
+      question: "Which structure removes the most recently added item first?",
+      options: ["Queue", "Stack", "Heap", "Graph"],
+      answer: 1,
+    },
+    {
+      question: "Binary search needs the input to be…",
+      options: ["Sorted", "Unique", "Even length", "Made of integers"],
+      answer: 0,
+    },
+    {
+      question: "What is the average lookup cost of a hash map?",
+      options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+      answer: 0,
+    },
+    {
+      question: "What does a recursive function need to stop?",
+      options: ["A loop", "A base case", "A global variable", "A second function"],
+      answer: 1,
+    },
+  ],
 };

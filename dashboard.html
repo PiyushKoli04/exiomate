@@ -6,7 +6,7 @@
   <title>Overview — EXIOMATE</title>
   <meta name="description" content="Your EXIOMATE overview: streak, roadmap progress, recent activity, and today's learning plan." />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#f2eee6" />
+  <meta name="theme-color" content="#f7f7f8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="EXIOMATE" />
   <link rel="canonical" href="https://exiomate.syntaxsyndicate.co.in/dashboard.html" />
@@ -20,9 +20,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261206" />
-  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261206" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261206" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
 </head>
 <body>
   <div class="app-shell">
@@ -36,18 +37,94 @@
               <span id="dash-date">Today</span>
               <span class="chip" id="dash-demo-chip" hidden>Demo mode</span>
             </div>
-            <h1>Overview</h1>
-            <p><span id="dash-greeting">Welcome back</span>, <span id="dash-name">learner</span>. <span id="dash-subline">One clear step beats ten vague ones.</span></p>
+            <h1><span id="dash-greeting">Welcome back</span><br /><span class="dash-head-soft">Continue learning.</span></h1>
+            <p><span id="dash-name">learner</span> · <span id="dash-subline">One clear step beats ten vague ones.</span></p>
+            <div class="dash-head-actions">
+              <a class="pill-button" href="tracks.html">
+                <span data-icon="layers" data-size="15"></span> Switch track
+              </a>
+              <a class="pill-button" href="progress.html">
+                <span data-icon="progress" data-size="15"></span> View progress
+              </a>
+            </div>
           </div>
-          <div class="dash-head-actions">
-            <a class="btn btn-ghost btn-sm" href="progress.html">
-              <span data-icon="progress" data-size="15"></span> View progress
-            </a>
-            <a class="btn btn-primary btn-sm" id="dash-continue" href="roadmap.html">
-              Continue learning <span data-icon="arrow-right" data-size="15"></span>
-            </a>
+          <div class="dash-head-ring">
+            <div class="progress-ring roadmap-ring" id="dash-roadmap-ring" style="--progress:0">
+              <div class="roadmap-ring-inner">
+                <b id="dash-roadmap-percent">0%</b>
+                <span>track</span>
+              </div>
+            </div>
+            <span>roadmap complete</span>
           </div>
         </div>
+
+        <section class="dark-feature-card dash-feature" id="dash-continue-hero" aria-labelledby="dash-hero-title">
+          <div class="dash-feature-head">
+            <div>
+              <span class="eyebrow" id="dash-hero-eyebrow">Continue</span>
+              <h2 id="dash-hero-title">Loading your next step…</h2>
+              <p id="dash-hero-meta">One clear action beats a long list.</p>
+            </div>
+            <div class="dash-feature-actions">
+              <span class="dash-hero-time" id="dash-hero-minutes">— min</span>
+              <a class="btn btn-primary" id="dash-hero-link" href="roadmap.html">Continue</a>
+            </div>
+          </div>
+
+          <div class="stepper-dots" aria-label="Lesson stages: study, interact, practice, done">
+            <span class="is-done"></span>
+            <span class="is-active"></span>
+            <span></span>
+            <span></span>
+          </div>
+
+          <div class="dash-feature-grid">
+            <div class="dash-feature-cell dash-feature-plan">
+              <div class="plan-card-head">
+                <div>
+                  <span class="dash-cell-label">Today’s plan</span>
+                  <h3>Small, finishable steps</h3>
+                  <p id="plan-date">A calm 20 minutes</p>
+                </div>
+                <span class="plan-count" id="plan-count">0/3</span>
+              </div>
+              <div class="plan-list" id="dashboard-plan"></div>
+              <div class="plan-foot">
+                <div class="progress-track"><div class="progress-fill" id="plan-progress" style="width:0%"></div></div>
+                <span id="plan-caption">Let’s begin</span>
+              </div>
+            </div>
+
+            <div class="dash-feature-cell">
+              <span class="dash-cell-label">Roadmap</span>
+              <div class="roadmap-steps" id="dash-roadmap-steps"></div>
+              <div class="roadmap-meta-row">
+                <span id="dash-roadmap-count">0 of 16 levels complete</span>
+                <span id="dash-roadmap-challenges">0 of 36 challenges solved</span>
+              </div>
+              <div class="roadmap-next" id="dash-roadmap-next" hidden>
+                <span class="roadmap-next-num" id="dash-next-num">01</span>
+                <div>
+                  <strong id="dash-next-title">Next topic</strong>
+                  <span id="dash-next-caption">Pick up where you left off</span>
+                </div>
+                <a class="btn btn-soft btn-sm" id="dash-next-link" href="roadmap.html">Open</a>
+              </div>
+            </div>
+
+            <div class="highlight-panel dash-feature-highlight">
+              <span class="dash-cell-label">This lesson</span>
+              <div class="dash-hero-modes" id="dash-hero-modes"></div>
+              <p class="dash-hero-note" id="dash-hero-note"></p>
+              <div class="mini-bar-chart" aria-hidden="true">
+                <div><i style="height:42%"></i><span>study</span></div>
+                <div><i style="height:68%"></i><span>try</span></div>
+                <div><i style="height:92%"></i><span>solve</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <div class="dash-stat-grid">
           <article class="dash-stat dark">
@@ -55,7 +132,7 @@
               <span class="dash-stat-label">Current streak</span>
               <span class="dash-stat-icon" data-icon="flame" data-size="16"></span>
             </div>
-            <div class="dash-stat-value"><span id="stat-streak">0</span><small id="stat-streak-unit">days</small></div>
+            <div class="stat-number"><span id="stat-streak">0</span><sup id="stat-streak-unit">days</sup></div>
             <div class="dash-stat-sub"><span data-icon="zap" data-size="11"></span><span id="stat-streak-caption">Start with level one today</span></div>
             <div class="dash-week" id="stat-week-bars"></div>
             <span class="dash-stat-flame" data-icon="flame" data-size="82"></span>
@@ -66,7 +143,7 @@
               <span class="dash-stat-label">Problems solved</span>
               <span class="dash-stat-icon" data-icon="check-circle" data-size="16"></span>
             </div>
-            <div class="dash-stat-value"><span id="stat-solved">0</span><small id="stat-solved-total">/ 36</small></div>
+            <div class="stat-number"><span id="stat-solved">0</span><sup id="stat-solved-total">/ 36</sup></div>
             <div class="dash-stat-sub" id="stat-solved-sub"><span data-icon="target" data-size="11"></span>Your first solve is waiting</div>
             <div class="dash-stat-meter">
               <div class="dash-meter-row" id="stat-diff-row"></div>
@@ -79,7 +156,7 @@
               <span class="dash-stat-label">Roadmap progress</span>
               <span class="dash-stat-icon" data-icon="roadmap" data-size="16"></span>
             </div>
-            <div class="dash-stat-value"><span id="stat-roadmap">0</span><small>%</small></div>
+            <div class="stat-number"><span id="stat-roadmap">0</span><sup>%</sup></div>
             <div class="dash-stat-sub"><span data-icon="layers" data-size="11"></span><span id="stat-roadmap-sub">Level 1 of 16 is open</span></div>
             <div class="dash-stat-meter">
               <div class="dash-meter-row" id="stat-roadmap-row"></div>
@@ -92,7 +169,7 @@
               <span class="dash-stat-label">This week</span>
               <span class="dash-stat-icon" data-icon="chart" data-size="16"></span>
             </div>
-            <div class="dash-stat-value"><span id="stat-week-actions">0</span><small>actions</small></div>
+            <div class="stat-number"><span id="stat-week-actions">0</span><sup>actions</sup></div>
             <div class="dash-stat-sub"><span data-icon="check" data-size="11"></span><span id="stat-week-sub">No activity yet this week</span></div>
             <div class="dash-week" id="stat-week-mini"></div>
           </article>
@@ -100,40 +177,13 @@
 
         <div class="dash-layout">
           <div class="dash-main">
-            <section class="dash-card">
+            <section class="dash-card activity-card">
               <div class="dash-card-head">
                 <div>
-                  <h2>Roadmap progress</h2>
-                  <p>Your path from execution flow to advanced structures.</p>
-                </div>
-                <a href="roadmap.html">View roadmap <span data-icon="chevron-right" data-size="12"></span></a>
-              </div>
-              <div class="roadmap-overview">
-                <div class="roadmap-ring" id="dash-roadmap-ring" style="--progress:0">
-                  <div class="roadmap-ring-inner">
-                    <b id="dash-roadmap-percent">0%</b>
-                    <span>complete</span>
-                  </div>
-                </div>
-                <div>
-                  <div class="roadmap-steps" id="dash-roadmap-steps"></div>
-                  <div class="roadmap-meta-row">
-                    <span id="dash-roadmap-count">0 of 16 levels complete</span>
-                    <span id="dash-roadmap-challenges">0 of 36 challenges solved</span>
-                  </div>
-                  <div class="roadmap-next" id="dash-roadmap-next" hidden>
-                    <span class="roadmap-next-num" id="dash-next-num">01</span>
-                    <div>
-                      <strong id="dash-next-title">Next topic</strong>
-                      <span id="dash-next-caption">Pick up where you left off</span>
-                    </div>
-                    <a class="btn btn-soft btn-sm" id="dash-next-link" href="roadmap.html">Open</a>
-                  </div>
+                  <h2>Work activity</h2>
+                  <p>Every dot is a day you showed up.</p>
                 </div>
               </div>
-            </section>
-
-            <section class="dash-card activity-card">
               <div id="dashboard-heatmap" aria-label="Work activity heatmap"></div>
             </section>
 
@@ -150,19 +200,17 @@
           </div>
 
           <aside class="dash-side">
-            <section class="plan-card">
-              <span class="eyebrow"><span data-icon="target" data-size="12"></span>Today’s plan</span>
-              <div class="plan-card-head" style="margin-top:8px">
-                <div>
-                  <h3>Small, finishable steps</h3>
-                  <p id="plan-date">A calm 20 minutes</p>
-                </div>
-                <span class="plan-count" id="plan-count">0/3</span>
+            <section class="side-confirm-card">
+              <div class="side-confirm-top">
+                <span class="side-confirm-icon" data-icon="github" data-size="16"></span>
+                <span class="side-confirm-edit" data-icon="external" data-size="13"></span>
               </div>
-              <div class="plan-list" id="dashboard-plan"></div>
-              <div class="plan-foot">
-                <div class="progress-track"><div class="progress-fill" id="plan-progress" style="width:0%"></div></div>
-                <span id="plan-caption">Let’s begin</span>
+              <span class="side-confirm-label">Portfolio</span>
+              <strong>Push to GitHub</strong>
+              <p>Save this track's solutions to a repository.</p>
+              <div class="side-confirm-actions">
+                <button class="icon-button-circle" type="button" disabled aria-label="Dismiss GitHub reminder">×</button>
+                <a class="icon-button-circle accent" href="settings.html" aria-label="Open GitHub settings">✓</a>
               </div>
             </section>
 
@@ -193,6 +241,6 @@
     </main>
   </div>
 
-  <script type="module" src="assets/js/pages/dashboard.js?v=20261206"></script>
+  <script type="module" src="assets/js/pages/dashboard.js?v=20261207"></script>
 </body>
 </html>

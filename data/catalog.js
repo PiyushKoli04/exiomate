@@ -1,7 +1,9 @@
+import { CYBERSECURITY_TRACK } from "./tracks/cybersecurity.js";
 import { DSA_TRACK, DSA_TRACK_ID } from "./tracks/dsa.js";
+import { PYTHON_TRACK } from "./tracks/python.js";
 
 export const DEFAULT_TRACK_ID = DSA_TRACK_ID;
-export const TRACKS = [DSA_TRACK];
+export const TRACKS = [DSA_TRACK, PYTHON_TRACK, CYBERSECURITY_TRACK];
 
 const trackIndex = new Map(TRACKS.map((track) => [track.id, track]));
 const topicIndex = new Map();

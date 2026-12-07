@@ -1,5 +1,6 @@
 import { initAppPage } from "../app.js";
-import { getActiveTrack, getProblem } from "../../../data/catalog.js";
+import { getProblem } from "../../../data/catalog.js";
+import { activeTrack } from "../track-context.js";
 import {
   currentStreakFromHeatmap,
   getAttempts,
@@ -25,7 +26,7 @@ import {
   wireAvatarFallbacks,
 } from "../utils.js";
 
-const ACTIVE_TRACK = getActiveTrack();
+const ACTIVE_TRACK = activeTrack();
 const { problems: PROBLEMS } = ACTIVE_TRACK;
 
 const boot = await initAppPage({ auth: false, active: "profile" });

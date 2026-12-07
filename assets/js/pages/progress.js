@@ -1,7 +1,8 @@
 import { initAppPage } from "../app.js";
-import { getActiveTrack, getProblem, getProblemsForTopic } from "../../../data/catalog.js";
+import { getProblem, getProblemsForTopic } from "../../../data/catalog.js";
 import { getAttempts, getSolved, heatmapCounts, streakInfo } from "../../../firebase/firestore.js";
 import { renderHeatmap } from "../heatmap.js";
+import { activeTrack } from "../track-context.js";
 import { achievementsMarkup, computeAchievements } from "../achievements.js";
 import {
   $,
@@ -16,7 +17,7 @@ import {
   toast,
 } from "../utils.js";
 
-const ACTIVE_TRACK = getActiveTrack();
+const ACTIVE_TRACK = activeTrack();
 const { topics: TOPICS, problems: PROBLEMS } = ACTIVE_TRACK;
 
 const boot = await initAppPage({ active: "progress" });

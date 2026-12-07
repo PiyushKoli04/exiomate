@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Premium — EXIOMATE</title>
+  <meta name="description" content="Premium modules and practice tools in EXIOMATE. Test mode activation." />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#f7f7f8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="EXIOMATE" />
+  <link rel="canonical" href="https://exiomate.syntaxsyndicate.co.in/premium.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EXIOMATE" />
+  <meta property="og:title" content="Premium — EXIOMATE" />
+  <meta property="og:description" content="Premium modules and practice tools in EXIOMATE." />
+  <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+</head>
+
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content">
+      <div class="premium-page">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="tracks.html">Tracks</a>
+          <span data-icon="chevron-right" data-size="11"></span>
+          <span>Premium</span>
+        </nav>
+
+        <header class="premium-hero">
+          <span class="mode-badge mode-practice"><span data-icon="star" data-size="13"></span><span>Premium</span></span>
+          <h1 id="premium-title">Go deeper when you are ready.</h1>
+          <p class="premium-lead" id="premium-lead">
+            Premium modules add advanced levels, real datasets, capstones and interview tools. Activation is in
+            <b>test mode</b> in this build, so nothing here touches a live payment or real customer.
+          </p>
+          <div class="premium-actions">
+            <a class="btn btn-primary" href="tracks.html">Browse tracks <span data-icon="arrow-right" data-size="15"></span></a>
+            <a class="btn btn-ghost" href="roadmap.html">Stay on the free path</a>
+          </div>
+        </header>
+
+        <section class="premium-grid">
+          <article class="premium-card">
+            <span class="premium-card-icon" data-icon="book" data-size="18"></span>
+            <h2>Premium modules</h2>
+            <p>Advanced modules and capstones are locked until you redeem a code or activate from a partner app.</p>
+            <span class="chip chip-gold" id="premium-topic-chip">Selected module</span>
+          </article>
+          <article class="premium-card">
+            <span class="premium-card-icon" data-icon="brain" data-size="18"></span>
+            <h2>Review queue</h2>
+            <p>Spaced repetition resurfaces solved problems before you forget them.</p>
+            <span class="chip">Test mode</span>
+          </article>
+          <article class="premium-card">
+            <span class="premium-card-icon" data-icon="shield" data-size="18"></span>
+            <h2>Skill insights</h2>
+            <p>Weak topics, time per problem, hint dependence and a readiness score per track.</p>
+            <span class="chip">Test mode</span>
+          </article>
+        </section>
+
+        <section class="premium-redeem" aria-labelledby="premium-redeem-title">
+          <div>
+            <h2 id="premium-redeem-title">Have a code?</h2>
+            <p id="premium-redeem-copy">Redeem codes arrive with Cloud Functions in the premium phase. This page is the
+              upgrade view linked from locked modules, so no lock is a dead end.</p>
+          </div>
+          <form class="premium-redeem-form" id="premium-redeem-form" novalidate>
+            <label class="field-label" for="premium-code">Redeem code</label>
+            <input class="input" id="premium-code" type="text" inputmode="text" autocomplete="off"
+              placeholder="ALGO-XXXX-XXXX-XXXX" maxlength="24" />
+            <button class="btn btn-primary" id="premium-redeem-btn" type="submit">Redeem</button>
+          </form>
+          <p class="premium-note" id="premium-status" role="status"></p>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="assets/js/pages/premium.js?v=20261207"></script>
+</body>
+
+</html>

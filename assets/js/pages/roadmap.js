@@ -1,10 +1,19 @@
 import { initAppPage } from "../app.js";
-import { getActiveTrack, getProblemsForTopic } from "../../../data/catalog.js";
+import { getProblemsForTopic } from "../../../data/catalog.js";
 import { isSolved } from "../../../firebase/firestore.js";
+import {
+  getContinueTarget,
+  getTrackLessonStates,
+  isTopicLocked,
+  lessonStepHref,
+  premiumHref,
+} from "../lesson-flow.js";
+import { modeCountsMarkup } from "../lesson-ui.js";
+import { activeTrack } from "../track-context.js";
 import { $, $$, escapeHTML, icon } from "../utils.js";
 
-const ACTIVE_TRACK = getActiveTrack();
-const { levels: LEVELS, topics: TOPICS, problems: PROBLEMS } = ACTIVE_TRACK;
+const ACTIVE_TRACK = activeTrack();
+const { levels: LEVELS, topics: TOPICS } = ACTIVE_TRACK;
 
 const boot = await initAppPage({ active: "roadmap" });
 if (boot) {
@@ -21,51 +30,72 @@ function topicProgress(topic) {
 }
 
 function initRoadmap() {
-  const solvedTotal = PROBLEMS.filter((problem) => isSolved(problem.id)).length;
+  const rows = getTrackLessonStates(ACTIVE_TRACK);
+  const target = getContinueTarget(ACTIVE_TRACK);
+  const solvedTotal = ACTIVE_TRACK.problems.filter((problem) => isSolved(problem.id)).length;
   const completedLevels = TOPICS.filter((topic) => topicProgress(topic).complete).length;
-  const currentTopic = TOPICS.find((topic) => !topicProgress(topic).complete) || TOPICS[TOPICS.length - 1];
-  const percent = Math.round((solvedTotal / Math.max(1, PROBLEMS.length)) * 100);
+  const percent = Math.round((solvedTotal / Math.max(1, ACTIVE_TRACK.problems.length)) * 100);
 
   $("#roadmap-levels-done").textContent = `${completedLevels} / ${TOPICS.length}`;
-  $("#roadmap-solved").textContent = `${solvedTotal} / ${PROBLEMS.length}`;
-  $("#roadmap-next-level").textContent = `Level ${currentTopic.level}`;
+  $("#roadmap-solved").textContent = `${solvedTotal} / ${ACTIVE_TRACK.problems.length}`;
+  $("#roadmap-next-level").textContent = target?.topic ? `Level ${target.topic.level}` : "Complete";
   $("#roadmap-hero-percent").textContent = `${percent}%`;
   $("#roadmap-hero-ring").style.setProperty("--progress", percent);
 
-  const currentProgress = topicProgress(currentTopic);
-  $("#roadmap-resume-title").textContent =
-    solvedTotal === 0 ? `Start with ${currentTopic.title}` : currentProgress.solved ? `Continue ${currentTopic.title}` : `Open ${currentTopic.title}`;
-  $("#roadmap-resume-caption").textContent = `Level ${currentTopic.level} · ${currentTopic.minutes} minutes · ${currentTopic.engineLabel}`;
-  $("#roadmap-resume-link").href = `topic.html?topic=${encodeURIComponent(currentTopic.id)}`;
+  const currentTopic = target?.topic || TOPICS[0];
+  $("#roadmap-resume-title").textContent = target?.locked
+    ? `${currentTopic.title} is premium`
+    : target?.state?.started
+      ? `Continue ${currentTopic.title}`
+      : `Start with ${currentTopic.title}`;
+  $("#roadmap-resume-caption").textContent = target?.step
+    ? `${target.step.label} · ${target.step.minutes} min · ${currentTopic.engineLabel}`
+    : `${currentTopic.minutes} minutes · ${currentTopic.engineLabel}`;
+  $("#roadmap-resume-link").href = target?.href || `topic.html?topic=${encodeURIComponent(currentTopic.id)}`;
+  const resumeLabel = $("#roadmap-resume-link");
+  if (resumeLabel) {
+    resumeLabel.innerHTML = `${target?.locked ? "Unlock" : target?.state?.started ? "Continue" : "Start"} ${icon("arrow-right", 14)}`;
+  }
 
   const state = { filter: "all", search: "" };
 
-  function levelCard(topic) {
+  function levelCard(row) {
+    const { topic, state: lessonState } = row;
     const level = LEVELS.find((item) => item.id === topic.level) || LEVELS[0];
     const progress = topicProgress(topic);
     const isCurrent = topic.id === currentTopic.id;
-    const status = progress.complete
+    const locked = isTopicLocked(ACTIVE_TRACK, topic, { state: lessonState });
+    const status = lessonState.complete
       ? { label: "Complete", tone: "done" }
-      : progress.solved > 0
+      : lessonState.started
         ? { label: "In progress", tone: "progress" }
         : isCurrent
           ? { label: "Up next", tone: "progress" }
           : { label: "Not started", tone: "" };
-    const percent = progress.total ? Math.round((progress.solved / progress.total) * 100) : 0;
-    const classes = ["level-card", progress.complete ? "is-complete" : "", isCurrent && !progress.complete ? "is-current" : ""]
+    const percent = lessonState.totalSteps ? lessonState.percent : 0;
+    const classes = [
+      "level-card",
+      lessonState.complete ? "is-complete" : "",
+      isCurrent && !lessonState.complete ? "is-current" : "",
+      locked ? "is-locked" : "",
+      `lesson-mode-${lessonState.currentStep?.mode || "study"}`,
+    ]
       .filter(Boolean)
       .join(" ");
+    const href = locked ? premiumHref(topic) : lessonStepHref(topic, lessonState.continueStep);
+    const actionLabel = locked ? "Unlock module" : lessonState.started ? "Continue" : "Start";
     return `
-      <a class="${classes}" style="--level-color:${level.color}" href="topic.html?topic=${encodeURIComponent(topic.id)}" data-level="${topic.level}">
+      <a class="${classes}" style="--level-color:${level.color}" href="${href}" data-level="${topic.level}">
         <div class="level-top">
           <span class="level-number">${String(topic.level).padStart(2, "0")}</span>
           <div class="level-top-copy">
             <span class="level-tier">Level ${topic.level} · ${escapeHTML(level.name)}</span>
             <h3>${escapeHTML(topic.title)}</h3>
           </div>
-          <span class="level-status ${status.tone}">${status.label}</span>
+          <span class="level-status ${status.tone}">${locked ? `${icon("lock", 11)} Premium` : escapeHTML(status.label)}</span>
         </div>
         <p class="level-desc">${escapeHTML(topic.tagline)} ${escapeHTML(topic.summary)}</p>
+        <div class="level-mode-counts">${modeCountsMarkup(lessonState, { compact: true })}</div>
         <div class="level-tags">
           <span class="level-tag">${escapeHTML(topic.engineLabel)}</span>
           <span class="level-tag">${topic.minutes} min</span>
@@ -73,8 +103,8 @@ function initRoadmap() {
         </div>
         <div class="level-foot">
           <div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div>
-          <span>${progress.solved} / ${progress.total}</span>
-          ${progress.complete ? icon("check-circle", 14) : icon("chevron-right", 14)}
+          <span>${lessonState.completedSteps} / ${lessonState.totalSteps} steps</span>
+          <span class="level-action">${escapeHTML(actionLabel)} ${icon(locked ? "lock" : "chevron-right", 14)}</span>
         </div>
       </a>`;
   }
@@ -85,24 +115,27 @@ function initRoadmap() {
     cards.forEach((card) => {
       const topic = TOPICS.find((item) => item.level === Number(card.dataset.level));
       if (!topic) return;
-      const progress = topicProgress(topic);
+      const row = rows.find((item) => item.topic.id === topic.id);
       const haystack = `${topic.title} ${topic.tagline} ${topic.summary} ${topic.engineLabel} ${LEVELS[topic.level - 1]?.name || ""}`.toLowerCase();
       const matchesSearch = !state.search || haystack.includes(state.search);
       const matchesFilter =
         state.filter === "all" ||
-        (state.filter === "complete" && progress.complete) ||
-        (state.filter === "progress" && progress.solved > 0 && !progress.complete) ||
-        (state.filter === "new" && progress.solved === 0);
+        (state.filter === "complete" && row?.state.complete) ||
+        (state.filter === "progress" && row?.state.started && !row.state.complete) ||
+        (state.filter === "new" && !row?.state.started);
       const show = matchesSearch && matchesFilter;
       card.hidden = !show;
       if (show) visible += 1;
     });
-    $("#roadmap-result-count").textContent = state.search || state.filter !== "all" ? `${visible} level${visible === 1 ? "" : "s"} shown` : `${TOPICS.length} levels · all topics`;
+    $("#roadmap-result-count").textContent =
+      state.search || state.filter !== "all"
+        ? `${visible} level${visible === 1 ? "" : "s"} shown`
+        : `${TOPICS.length} levels · ${ACTIVE_TRACK.premiumTopicIds.length} premium modules`;
     $("#roadmap-empty").hidden = visible > 0;
     $("#roadmap-grid").hidden = visible === 0;
   }
 
-  $("#roadmap-grid").innerHTML = TOPICS.map(levelCard).join("");
+  $("#roadmap-grid").innerHTML = rows.map(levelCard).join("");
   applyFilters();
 
   $$("[data-filter]").forEach((button) => {

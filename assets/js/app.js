@@ -1,9 +1,12 @@
 import { getCurrentUser, isDemo, signOut, waitForAuth } from "../../firebase/auth.js";
-import { getProfile, hasPendingSync, loadUserData, streakInfo } from "../../firebase/firestore.js";
+import { getProfile, hasFinishedOnboarding, hasPendingSync, loadUserData, saveProfile, streakInfo } from "../../firebase/firestore.js";
+import { getTracks } from "../../data/catalog.js";
+import { activeTrack, selectedTrackId, setSelectedTrackId, syncActiveTrackFromProfile } from "./track-context.js";
 import { avatarMarkup, escapeHTML, icon, initTheme, toggleTheme, currentTheme, toast, wireAvatarFallbacks } from "./utils.js";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "dashboard" },
+  { id: "tracks", label: "Tracks", href: "tracks.html", icon: "layers" },
   { id: "roadmap", label: "Topics", href: "roadmap.html", icon: "roadmap" },
   { id: "practice", label: "Practice", href: "practice.html", icon: "practice" },
   { id: "progress", label: "Progress", href: "progress.html", icon: "progress" },
@@ -41,6 +44,32 @@ function streakMarkup() {
   return `${icon("flame", 16)}<span><b>${streak.current}</b><em>day${streak.current === 1 ? "" : "s"}</em></span>`;
 }
 
+function trackSwitcherMarkup() {
+  const current = activeTrack();
+  if (!current) return "";
+  const options = getTracks()
+    .map((track) => {
+      const isActive = track.id === current.id;
+      return `<button class="track-menu-option${isActive ? " is-active" : ""}" type="button" role="option" aria-selected="${isActive}" data-track-id="${escapeHTML(track.id)}">
+        <span class="track-switcher-dot" style="background:${escapeHTML(track.color || "#e8591c")}"></span>
+        <span class="track-menu-option-copy"><strong>${escapeHTML(track.title)}</strong><small>${escapeHTML(track.language || track.runtime || "Course")}</small></span>
+        ${isActive ? icon("check", 14) : ""}
+      </button>`;
+    })
+    .join("");
+  return `<div class="track-switcher" data-track-switcher>
+    <button class="track-switcher-trigger" type="button" data-track-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Switch track. Current track: ${escapeHTML(current.title)}">
+      <span class="track-switcher-dot" style="background:${escapeHTML(current.color || "#e8591c")}"></span>
+      <span class="track-switcher-copy"><small>Track</small><b>${escapeHTML(current.title)}</b></span>
+      ${icon("chevron-down", 14)}
+    </button>
+    <div class="track-menu" data-track-menu hidden role="listbox" aria-label="Tracks">
+      ${options}
+      <a class="track-menu-all" href="tracks.html">${icon("layers", 14)} All tracks${getTracks().length > 1 ? ` (${getTracks().length})` : ""}</a>
+    </div>
+  </div>`;
+}
+
 function buildHeader(active) {
   const user = getProfile();
   const demo = isDemo();
@@ -58,6 +87,7 @@ function buildHeader(active) {
         ${links}
       </nav>
       <div class="header-actions">
+        ${trackSwitcherMarkup()}
         <a class="streak-pill" href="progress.html" title="Your current streak" aria-label="Streak: ${streakInfo().current} days">
           ${streakMarkup()}
         </a>
@@ -67,6 +97,10 @@ function buildHeader(active) {
         <div class="avatar-menu">
           <button class="avatar-trigger" data-avatar-trigger type="button" aria-label="Account menu for ${escapeHTML(user?.displayName || "Learner")}" aria-haspopup="menu" aria-expanded="false">
             ${avatarMarkup(user, 38)}
+            <span class="avatar-copy">
+              <strong>${escapeHTML(user?.displayName || "Learner")}</strong>
+              <small>${escapeHTML(activeTrack()?.title || "Learner")}</small>
+            </span>
             <span class="avatar-caret">${icon("chevron-down", 14)}</span>
           </button>
           <div class="avatar-popover" data-avatar-popover hidden>
@@ -160,6 +194,45 @@ function wireHeader() {
       link.addEventListener("click", () => setMobileNavOpen(false));
     });
 
+    const trackSwitcher = header.querySelector("[data-track-switcher]");
+    const trackTrigger = trackSwitcher?.querySelector("[data-track-trigger]");
+    const trackMenu = trackSwitcher?.querySelector("[data-track-menu]");
+    const setTrackMenuOpen = (open) => {
+      if (!trackTrigger || !trackMenu) return;
+      trackMenu.hidden = !open;
+      trackSwitcher.classList.toggle("is-open", open);
+      trackTrigger.setAttribute("aria-expanded", String(open));
+    };
+    trackTrigger?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      setTrackMenuOpen(trackMenu.hidden);
+    });
+    trackSwitcher?.querySelectorAll("[data-track-id]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const trackId = button.dataset.trackId;
+        if (!trackId || trackId === selectedTrackId()) {
+          setTrackMenuOpen(false);
+          return;
+        }
+        setSelectedTrackId(trackId);
+        const profile = getProfile();
+        if (profile?.onboarding) {
+          try {
+            await saveProfile({ onboarding: { ...profile.onboarding, activeTrack: trackId } });
+          } catch (error) {
+            console.warn("EXIOMATE: track preference saved locally only.", error);
+          }
+        }
+        setTrackMenuOpen(false);
+        const page = window.location.pathname.split("/").pop() || "dashboard.html";
+        if (page === "topic.html" || page === "practice.html") {
+          window.location.href = "dashboard.html";
+        } else {
+          window.location.reload();
+        }
+      });
+    });
+
     const trigger = header.querySelector("[data-avatar-trigger]");
     const popover = header.querySelector("[data-avatar-popover]");
     if (trigger && popover) {
@@ -182,6 +255,13 @@ function wireHeader() {
             currentPopover.setAttribute("hidden", "");
             currentTrigger.setAttribute("aria-expanded", "false");
           }
+          const currentSwitcher = currentHeader?.querySelector("[data-track-switcher]");
+          const currentMenu = currentSwitcher?.querySelector("[data-track-menu]");
+          if (currentSwitcher && currentMenu && !currentSwitcher.contains(event.target)) {
+            currentMenu.hidden = true;
+            currentSwitcher.classList.remove("is-open");
+            currentSwitcher.querySelector("[data-track-trigger]")?.setAttribute("aria-expanded", "false");
+          }
         });
       document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
@@ -194,6 +274,13 @@ function wireHeader() {
         }
         if (currentHeader?.classList.contains("nav-open")) {
           setMobileNavOpen(false);
+        }
+        const currentSwitcher = currentHeader?.querySelector("[data-track-switcher]");
+        const currentMenu = currentSwitcher?.querySelector("[data-track-menu]");
+        if (currentMenu && !currentMenu.hidden) {
+          currentMenu.hidden = true;
+          currentSwitcher.classList.remove("is-open");
+          currentSwitcher.querySelector("[data-track-trigger]")?.setAttribute("aria-expanded", "false");
         }
       });
       window.addEventListener(
@@ -255,7 +342,7 @@ export function mountAppHeader(active) {
       syncMobileTabbar(current);
     }
 
-    export async function initAppPage({ active = "dashboard", auth = true } = {}) {
+    export async function initAppPage({ active = "dashboard", auth = true, skipOnboarding = false } = {}) {
       initTheme();
       document.documentElement.classList.add("js-ready");
       let user = null;
@@ -266,6 +353,38 @@ export function mountAppHeader(active) {
         user = await getCurrentUser();
         if (user) await loadUserData(user);
       }
+
+      let profile = getProfile();
+      if (user && profile && !skipOnboarding && !hasFinishedOnboarding(profile)) {
+        if (Number(profile.totalSolved) > 0) {
+          profile = await saveProfile({
+            onboarding: {
+              done: true,
+              goals: [],
+              tracks: ["dsa"],
+              activeTrack: "dsa",
+              level: "some",
+              dailyMinutes: 30,
+              completedAt: new Date().toISOString(),
+            },
+          });
+          setSelectedTrackId("dsa");
+        } else {
+          const next = encodeURIComponent(nextTarget());
+          window.location.replace(`onboarding.html?next=${next}`);
+          return null;
+        }
+      }
+
+      if (user && profile?.onboarding?.activeTrack && profile.onboarding.activeTrack !== selectedTrackId()) {
+        syncActiveTrackFromProfile(profile);
+        const page = window.location.pathname.split("/").pop() || "dashboard.html";
+        if (["dashboard.html", "roadmap.html", "progress.html", "tracks.html"].includes(page)) {
+          window.location.reload();
+          return null;
+        }
+      }
+
       mountAppHeader(active);
       document.body.classList.add("is-ready");
       return { user, profile: getProfile(), demo: isDemo() };

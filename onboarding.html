@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Set up your path — EXIOMATE</title>
+  <meta name="description" content="Choose a goal, level and daily pace so EXIOMATE can open the right first lesson." />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#f7f7f8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="EXIOMATE" />
+  <link rel="canonical" href="https://exiomate.syntaxsyndicate.co.in/onboarding.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EXIOMATE" />
+  <meta property="og:title" content="Set up your path — EXIOMATE" />
+  <meta property="og:description" content="Choose a goal, level and daily pace in EXIOMATE." />
+  <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+</head>
+
+<body class="onboarding-view">
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content onboarding-page">
+      <div class="onboarding-shell">
+        <header class="onboarding-head">
+          <span class="eyebrow">Set up your path</span>
+          <h1>Four short questions, one clear next step.</h1>
+          <p>You can change any of this later in Settings. Your answers only choose what to show first.</p>
+        </header>
+
+        <div class="onboarding-progress">
+          <div class="progress-track"><div class="progress-fill" id="onboarding-progress-fill" style="width:0%"></div></div>
+          <span id="onboarding-progress-label">Goal · 1 of 4</span>
+        </div>
+
+        <section class="onboarding-step" data-onboarding-step="goal" aria-labelledby="onboarding-goal-title">
+          <span class="onboarding-step-kicker">Step 1 · Goal</span>
+          <h2 id="onboarding-goal-title">What do you want to become?</h2>
+          <p class="onboarding-help">Choose up to three. Each goal maps to a track you can start today.</p>
+          <div class="onboarding-goal-grid" id="onboarding-goals" role="group" aria-label="Goals"></div>
+        </section>
+
+        <section class="onboarding-step" data-onboarding-step="level" aria-labelledby="onboarding-level-title" hidden>
+          <span class="onboarding-step-kicker">Step 2 · Level</span>
+          <h2 id="onboarding-level-title">Where are you starting from?</h2>
+          <p class="onboarding-help">Beginners start at module one. Confident learners get a short placement check per chosen track.</p>
+          <div class="onboarding-choice-grid" id="onboarding-levels" role="radiogroup" aria-label="Experience level"></div>
+          <div class="onboarding-placement" id="onboarding-placement" hidden></div>
+        </section>
+
+        <section class="onboarding-step" data-onboarding-step="time" aria-labelledby="onboarding-time-title" hidden>
+          <span class="onboarding-step-kicker">Step 3 · Time</span>
+          <h2 id="onboarding-time-title">How much time can you give most days?</h2>
+          <p class="onboarding-help">This sets your daily plan size and streak target. Fifteen focused minutes still count.</p>
+          <div class="onboarding-choice-grid is-row" id="onboarding-times" role="radiogroup" aria-label="Daily minutes"></div>
+        </section>
+
+        <section class="onboarding-step" data-onboarding-step="github" aria-labelledby="onboarding-github-title" hidden>
+          <span class="onboarding-step-kicker">Step 4 · GitHub <span class="chip">optional</span></span>
+          <h2 id="onboarding-github-title">Show your daily work on GitHub.</h2>
+          <p class="onboarding-help">Finished lessons can be pushed to one repository per course, so your contributions reflect real practice.</p>
+          <div class="onboarding-github-card">
+            <span class="onboarding-github-icon" data-icon="github" data-size="26"></span>
+            <div>
+              <strong>One repo per track. Real commits only.</strong>
+              <p>Connect GitHub now or skip and connect later from Settings. EXIOMATE never stores your token in Firestore.</p>
+            </div>
+            <button class="btn btn-soft" type="button" id="onboarding-github-connect">Connect GitHub</button>
+          </div>
+          <p class="onboarding-note" id="onboarding-github-note">The GitHub connection ships with the integration phase. Skipping keeps every lesson and solve available.</p>
+        </section>
+
+        <footer class="onboarding-bar">
+          <button class="btn btn-ghost" type="button" id="onboarding-back">Back</button>
+          <div class="onboarding-bar-mid">
+            <button class="btn-link" type="button" id="onboarding-skip">Skip</button>
+            <span id="onboarding-step-status">Step 1 of 4</span>
+          </div>
+          <button class="btn btn-primary" type="button" id="onboarding-continue">Continue</button>
+        </footer>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="assets/js/pages/onboarding.js?v=20261207"></script>
+</body>
+
+</html>

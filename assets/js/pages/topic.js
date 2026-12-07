@@ -1,8 +1,9 @@
 import { initAppPage } from "../app.js";
-import { getActiveTrack, getProblem, getProblemsForTopic } from "../../../data/catalog.js";
+import { getProblem, getProblemsForTopic } from "../../../data/catalog.js";
 import { createCodeEditor } from "../editor.js";
 import { ExecutionSession } from "../../../core/execution-manager.js";
 import { mountVizControls } from "../viz-controls.js";
+import { renderTopicIllustration } from "../illustrations/render-illustration.js";
 import {
   completeInteractStep,
   completeLessonStep,
@@ -14,6 +15,7 @@ import {
   saveLessonCurrent,
 } from "../lesson-flow.js";
 import { lessonStepChip, modeBadge, modeCountsMarkup, modeLegendMarkup } from "../lesson-ui.js";
+import { activeTrack } from "../track-context.js";
 import {
   $,
   $$,
@@ -26,7 +28,7 @@ import {
   toast,
 } from "../utils.js";
 
-const ACTIVE_TRACK = getActiveTrack();
+const ACTIVE_TRACK = activeTrack();
 const { levels: LEVELS, topics: TOPICS } = ACTIVE_TRACK;
 
 const boot = await initAppPage({ active: "roadmap" });
@@ -94,6 +96,7 @@ function initTopic() {
 
   renderChrome();
   renderStage();
+  bindIllustration();
   bindStepper();
   bindActions();
   bindKeyboard();
@@ -190,6 +193,10 @@ function initTopic() {
   function renderStudy(step) {
     const card = topic.explanation?.[step.card] || { title: step.title, body: "" };
     const isLastStudy = step.modeIndex === step.modeTotal;
+    const illustrationHost = $("#study-illustration");
+    const illustrationMarkup = renderTopicIllustration(topic.id, { instanceId: `${topic.id}-${step.id}` });
+    illustrationHost.innerHTML = illustrationMarkup;
+    illustrationHost.hidden = !illustrationMarkup;
     $("#study-kicker").innerHTML = `${modeBadge("study")} <span>Card ${step.modeIndex} of ${step.modeTotal}</span>`;
     $("#study-title").textContent = card.title;
     $("#study-lead").textContent = step.modeIndex === 1 ? topic.summary : "";
@@ -271,6 +278,27 @@ function initTopic() {
       nextBlock.hidden = true;
     }
     $("#study-step-count").textContent = step.done ? "Complete" : "";
+  }
+
+  function bindIllustration() {
+    const host = $("#study-illustration");
+    if (!host) return;
+    host.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target.closest("[data-illustration-goto]") : null;
+      if (!target) return;
+      const figure = target.closest("[data-illustration]");
+      if (!figure) return;
+      const selectedIndex = Number(target.dataset.illustrationGoto);
+      if (!Number.isInteger(selectedIndex)) return;
+      $$("[data-illustration-panel]", figure).forEach((panel, index) => {
+        panel.hidden = index !== selectedIndex;
+      });
+      $$("[data-illustration-goto]", figure).forEach((dot, index) => {
+        const active = index === selectedIndex;
+        dot.classList.toggle("is-active", active);
+        dot.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    });
   }
 
   function bindStepper() {

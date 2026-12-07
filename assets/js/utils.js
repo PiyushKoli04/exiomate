@@ -271,7 +271,7 @@ export function setTheme(theme) {
   document.documentElement.dataset.theme = effective;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute("content", effective === "dark" ? "#131210" : "#f2eee6");
+    themeMeta.setAttribute("content", effective === "dark" ? "#0e0e10" : "#f7f7f8");
   }
   try {
     localStorage.setItem(THEME_KEY, preference);

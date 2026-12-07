@@ -1,5 +1,6 @@
 import { isDemoMode } from "./firebase-config.js";
 import { loadFirebase } from "./auth.js";
+import { getTrack } from "../data/catalog.js";
 
 const STORE_PREFIX = "algoverse:store:";
 const QUEUE_PREFIX = "algoverse:queue:";
@@ -90,7 +91,53 @@ function emptyProfile(user) {
     lastActiveDate: null,
     companionHints: 0,
     lessonProgress: {},
+    onboarding: null,
+    github: null,
+    trackStats: {},
   };
+}
+
+const ONBOARDING_LEVELS = ["beginner", "some", "confident"];
+const DAILY_MINUTES = [15, 30, 60];
+
+export function sanitizeOnboarding(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const goals = Array.isArray(value.goals) ? value.goals.filter((item) => typeof item === "string").slice(0, 8) : [];
+  const tracks = Array.isArray(value.tracks)
+    ? [...new Set(value.tracks.filter((item) => typeof item === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(item)))].slice(0, 8)
+    : [];
+  const activeTrack = typeof value.activeTrack === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(value.activeTrack)
+    ? value.activeTrack
+    : tracks[0] || "dsa";
+  return {
+    done: value.done === true,
+    goals,
+    tracks,
+    activeTrack,
+    level: ONBOARDING_LEVELS.includes(value.level) ? value.level : "beginner",
+    dailyMinutes: DAILY_MINUTES.includes(Number(value.dailyMinutes)) ? Number(value.dailyMinutes) : 30,
+    placement: value.placement && typeof value.placement === "object" && !Array.isArray(value.placement) ? value.placement : {},
+    completedAt: value.completedAt ? String(value.completedAt).slice(0, 40) : null,
+  };
+}
+
+export function sanitizeGithub(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const repoByTrack = {};
+  for (const [trackId, repo] of Object.entries(value.repoByTrack || {}).slice(0, 16)) {
+    if (!/^[a-z][a-z0-9-]{0,31}$/.test(trackId)) continue;
+    if (typeof repo === "string" && repo.trim()) repoByTrack[trackId] = repo.trim().slice(0, 100);
+  }
+  const login = typeof value.login === "string" ? value.login.trim().slice(0, 39) : "";
+  return {
+    login,
+    repoByTrack,
+    autoPush: value.autoPush === true,
+  };
+}
+
+export function hasFinishedOnboarding(profile = getProfile()) {
+  return Boolean(profile?.onboarding?.done);
 }
 
 function safeProgressId(value, max = 120) {
@@ -161,6 +208,11 @@ function normalizeStore(uid, raw) {
     heatmap: { ...(profile.heatmap || {}) },
     solvedByDifficulty: { easy: 0, medium: 0, hard: 0, ...(profile.solvedByDifficulty || {}) },
     lessonProgress: sanitizeLessonProgress(profile.lessonProgress),
+    onboarding: sanitizeOnboarding(profile.onboarding),
+    github: sanitizeGithub(profile.github),
+    trackStats: profile.trackStats && typeof profile.trackStats === "object" && !Array.isArray(profile.trackStats)
+      ? { ...profile.trackStats }
+      : {},
   };
   const solved = raw?.solved && typeof raw.solved === "object" ? raw.solved : {};
   return {
@@ -543,9 +595,13 @@ export async function loadUserData(user) {
 
 export async function saveProfile(partial = {}) {
   if (!active.store) throw new Error("You are signed out.");
-  const allowed = ["displayName", "bio", "public", "companionHints", "lessonProgress"];
+  const allowed = ["displayName", "bio", "public", "companionHints", "lessonProgress", "onboarding", "github"];
   for (const key of allowed) {
-    if (key in partial) active.store.profile[key] = partial[key];
+    if (key in partial) {
+      if (key === "onboarding") active.store.profile.onboarding = sanitizeOnboarding(partial.onboarding);
+      else if (key === "github") active.store.profile.github = sanitizeGithub(partial.github);
+      else active.store.profile[key] = partial[key];
+    }
   }
   active.store.profile.lessonProgress = sanitizeLessonProgress(active.store.profile.lessonProgress);
   if (typeof active.store.profile.bio === "string") active.store.profile.bio = active.store.profile.bio.slice(0, 160);
@@ -664,6 +720,7 @@ export async function recordSolve(problem, { language = "python", hintsUsed = 0,
     };
     applyBestRuntime(updated, runtimeMs);
     active.store.solved[problemId] = updated;
+    refreshTrackStats(problem.track || "dsa");
     recordActivity(todayKey());
     persistStore();
     enqueue({ kind: "solved", problemId, record: updated });
@@ -690,6 +747,7 @@ export async function recordSolve(problem, { language = "python", hintsUsed = 0,
   profile.totalSolved = (Number(profile.totalSolved) || 0) + 1;
   const difficulty = record.difficulty;
   profile.solvedByDifficulty[difficulty] = (Number(profile.solvedByDifficulty[difficulty]) || 0) + 1;
+  refreshTrackStats(problem.track || "dsa");
   recordActivity(todayKey());
   persistStore();
   enqueue({ kind: "solved", problemId, record });
@@ -812,6 +870,30 @@ export async function resetProgress() {
     await flushQueue();
   }
   return resetProfile;
+}
+
+export function refreshTrackStats(trackId = "dsa") {
+  if (!active.store) return null;
+  const track = getTrack(trackId);
+  if (!track) return null;
+  const byDifficulty = { easy: 0, medium: 0, hard: 0 };
+  let solved = 0;
+  for (const record of Object.values(active.store.solved)) {
+    if (!isSolvedRecord(record)) continue;
+    const problem = track.problems.find((item) => item.id === record.problemId);
+    if (!problem) continue;
+    solved += 1;
+    const difficulty = String(problem.difficulty || "easy").toLowerCase();
+    if (difficulty in byDifficulty) byDifficulty[difficulty] += 1;
+  }
+  const stats = {
+    solved,
+    byDifficulty,
+    lastActiveAt: new Date().toISOString(),
+    percent: track.problems.length ? Math.round((solved / track.problems.length) * 100) : 0,
+  };
+  active.store.profile.trackStats = { ...(active.store.profile.trackStats || {}), [trackId]: stats };
+  return stats;
 }
 
 function applyBestRuntime(record, runtimeMs) {

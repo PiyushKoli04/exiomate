@@ -8,7 +8,7 @@
   <meta name="description"
     content="Practice coding problems in EXIOMATE with verified browser tests, a live algorithm visualizer, and layered Companion hints." />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#f2eee6" />
+  <meta name="theme-color" content="#f7f7f8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="EXIOMATE" />
   <link rel="canonical" href="https://exiomate.syntaxsyndicate.co.in/practice.html" />
@@ -23,9 +23,10 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261206" />
-  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261206" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261206" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
 </head>
 
 <body class="lesson-view practice-view">
@@ -172,10 +173,19 @@
               </div>
             </div>
             <div class="viz-panel-body">
+              <div class="viz-legend-strip" aria-label="Visualizer colour legend">
+                <span><i class="viz-dot info"></i>Current</span>
+                <span><i class="viz-dot warn"></i>Comparing</span>
+                <span><i class="viz-dot orange"></i>Changed</span>
+                <span><i class="viz-dot ok"></i>Done</span>
+              </div>
               <div class="viz-stage" id="practice-viz" aria-live="polite"></div>
               <div class="viz-controls" id="practice-controls"></div>
-              <div class="viz-description" id="practice-description">Run your code to generate a trace you can scrub
-                through.</div>
+              <div class="viz-narration">
+                <span class="viz-narration-label">Narration</span>
+                <div class="viz-description" id="practice-description" aria-live="polite">Run your code to generate a
+                  trace you can scrub through.</div>
+              </div>
             </div>
           </aside>
         </div>
@@ -295,7 +305,7 @@
   </div>
   <div class="companion-backdrop" id="companion-backdrop"></div>
 
-  <script type="module" src="assets/js/pages/practice.js?v=20261206"></script>
+  <script type="module" src="assets/js/pages/practice.js?v=20261207"></script>
 </body>
 
 </html>

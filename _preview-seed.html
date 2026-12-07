@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>Preview seed</title></head>
+<body>
+<script>
+  const today = new Date();
+  const dayKey = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+  const heatmap = {};
+  for (let i = 0; i < 70; i += 1) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - i);
+    const count = i % 11 === 0 ? 0 : ((i * 7) % 5) + 1;
+    if (count) heatmap[dayKey(date)] = count;
+  }
+  const uid = "demo-preview";
+  localStorage.setItem("algoverse:force-demo", "yes");
+  localStorage.setItem("algoverse:demo-session", JSON.stringify({
+    uid,
+    email: "haresh@exiomate.local",
+    displayName: "Haresh",
+    createdAt: "2026-01-04T09:00:00.000Z"
+  }));
+  localStorage.setItem("algoverse:active-track", "dsa");
+  localStorage.setItem("algoverse:theme", "light");
+  localStorage.setItem(`algoverse:store:${uid}`, JSON.stringify({
+    profile: {
+      uid,
+      email: "haresh@exiomate.local",
+      displayName: "Haresh",
+      photoURL: "",
+      username: "haresh",
+      bio: "Learning data structures one visible step at a time.",
+      public: true,
+      createdAt: "2026-01-04T09:00:00.000Z",
+      updatedAt: new Date().toISOString(),
+      heatmap,
+      totalSolved: 12,
+      solvedByDifficulty: { easy: 7, medium: 4, hard: 1 },
+      currentStreak: 4,
+      longestStreak: 11,
+      lastActiveDate: dayKey(today),
+      companionHints: 6,
+      lessonProgress: {
+        foundations: {
+          completed: { "study-1": "2026-12-01T09:00:00.000Z", "interact-1": "2026-12-01T09:10:00.000Z" },
+          currentStepId: "practice-1",
+          startedAt: "2026-12-01T08:55:00.000Z",
+          updatedAt: "2026-12-06T09:00:00.000Z"
+        },
+        "arrays-strings": {
+          completed: { "study-1": "2026-12-03T09:00:00.000Z" },
+          currentStepId: "study-2",
+          startedAt: "2026-12-03T08:55:00.000Z",
+          updatedAt: "2026-12-05T09:00:00.000Z"
+        }
+      },
+      onboarding: {
+        done: true,
+        goals: ["interviews", "python"],
+        tracks: ["dsa", "python"],
+        activeTrack: "dsa",
+        level: "some",
+        dailyMinutes: 30,
+        placement: {},
+        completedAt: "2026-01-04T09:10:00.000Z"
+      },
+      github: { login: "", repoByTrack: {}, autoPush: false },
+      trackStats: {}
+    },
+    solved: {},
+    activity: {}
+  }));
+  const target = new URLSearchParams(location.search).get("to") || "dashboard.html";
+  location.replace(target);
+</script>
+</body>
+</html>

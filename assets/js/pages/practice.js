@@ -1,5 +1,5 @@
 import { initAppPage, refreshAppHeader } from "../app.js";
-import { getActiveTrack, getProblem, getProblemNeighbours, getTopic } from "../../../data/catalog.js";
+import { getProblem, getProblemNeighbours, getTopic } from "../../../data/catalog.js";
 import { isSolved, recordAttempt, recordHintUsage, recordSolve, streakInfo } from "../../../firebase/firestore.js";
 import { deepEqual, executePython, unorderedEqual } from "../../../core/interpreter.js";
 import { ExecutionSession } from "../../../core/execution-manager.js";
@@ -19,6 +19,7 @@ import {
   saveLessonCurrent,
 } from "../lesson-flow.js";
 import { modeBadge } from "../lesson-ui.js";
+import { activeTrack } from "../track-context.js";
 import {
   $,
   $$,
@@ -34,7 +35,7 @@ import {
   toast,
 } from "../utils.js";
 
-const ACTIVE_TRACK = getActiveTrack();
+const ACTIVE_TRACK = activeTrack();
 const { problems: PROBLEMS } = ACTIVE_TRACK;
 
 const boot = await initAppPage({ active: "practice" });
