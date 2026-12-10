@@ -1,9 +1,10 @@
 import { CYBERSECURITY_TRACK } from "./tracks/cybersecurity.js";
 import { DSA_TRACK, DSA_TRACK_ID } from "./tracks/dsa.js";
-import { PYTHON_TRACK } from "./tracks/python.js";
+import { PYTHON_TRACK, PYTHON_TRACK_ID } from "./tracks/python.js";
 
-export const DEFAULT_TRACK_ID = DSA_TRACK_ID;
+export const DEFAULT_TRACK_ID = PYTHON_TRACK_ID;
 export const TRACKS = [DSA_TRACK, PYTHON_TRACK, CYBERSECURITY_TRACK];
+export const PUBLIC_TRACKS = [PYTHON_TRACK];
 
 const trackIndex = new Map(TRACKS.map((track) => [track.id, track]));
 const topicIndex = new Map();
@@ -20,6 +21,10 @@ for (const track of TRACKS) {
 
 export function getTracks() {
   return TRACKS.slice();
+}
+
+export function getPublicTracks() {
+  return PUBLIC_TRACKS.slice();
 }
 
 export function getTrack(trackId) {

@@ -1,4 +1,4 @@
-import { isDemoMode } from "./firebase-config.js";
+import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js";
 import { loadFirebase } from "./auth.js";
 import { getTrack } from "../data/catalog.js";
 
@@ -271,15 +271,52 @@ export async function loadFirestore() {
   if (isDemoMode()) return null;
   if (!firestorePromise) {
     firestorePromise = (async () => {
-      const { app } = await loadFirebase();
-      const mod = await import(`https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js`);
-      return { db: mod.getFirestore(app), mod };
+      const [{ app }, mod] = await Promise.all([
+        loadFirebase(),
+        import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`),
+      ]);
+      let db = null;
+      if (typeof mod.initializeFirestore === "function" && typeof mod.persistentLocalCache === "function") {
+        try {
+          const tabManager = typeof mod.persistentMultipleTabManager === "function"
+            ? mod.persistentMultipleTabManager()
+            : undefined;
+          db = mod.initializeFirestore(app, {
+            localCache: mod.persistentLocalCache(tabManager ? { tabManager } : {}),
+          });
+        } catch {
+          db = mod.getFirestore(app);
+        }
+      } else {
+        db = mod.getFirestore(app);
+      }
+      return { db, mod };
     })().catch((error) => {
       firestorePromise = null;
       throw error;
     });
   }
   return firestorePromise;
+}
+
+export function warmupCloud() {
+  if (isDemoMode()) return;
+  loadFirebase().catch(() => {});
+  loadFirestore().catch(() => {});
+}
+
+export function hasLocalStore(uid) {
+  if (!uid) return false;
+  const cached = readJSON(storeKey(uid), null);
+  return Boolean(cached && typeof cached === "object" && cached.profile && cached.profile.uid === uid);
+}
+
+export function hydrateUserLocal(user) {
+  if (!user) return null;
+  setActiveUser(user);
+  applyQueuedLocal();
+  persistStore();
+  return active.store?.profile || null;
 }
 
 export function setActiveUser(user) {
@@ -488,16 +525,30 @@ async function ensureUsername() {
 }
 
 async function mergeRemote() {
-  if (!active.user || !active.store) return;
+  if (!active.user || !active.store) return { remoteHasUsername: false, changed: false };
   try {
     const client = await loadFirestore();
-    if (!client) return;
+    if (!client) return { remoteHasUsername: false, changed: false };
     const { db, mod } = client;
     const uid = active.user.uid;
     const userRef = mod.doc(db, "users", uid);
-    const snap = await mod.getDoc(userRef);
+    const prevSig = JSON.stringify({
+      displayName: active.store.profile.displayName || "",
+      username: active.store.profile.username || "",
+      totalSolved: Number(active.store.profile.totalSolved) || 0,
+      solvedCount: Object.keys(active.store.solved || {}).length,
+      lessonProgress: active.store.profile.lessonProgress || {},
+      onboarding: active.store.profile.onboarding || null,
+      heatmapCount: Object.values(active.store.profile.heatmap || {}).reduce((s, v) => s + (Number(v) || 0), 0),
+    });
+
+    const [snap, solvedSnap] = await Promise.all([
+      mod.getDoc(userRef),
+      mod.getDocs(mod.collection(db, "users", uid, "solved")),
+    ]);
     const local = active.store;
     const remotePhoto = snap.exists() ? String(snap.data()?.photoURL || "") : "";
+    const remoteHasUsername = Boolean(snap.exists() && snap.data()?.username);
 
     let lessonChanged = false;
     if (snap.exists()) {
@@ -522,7 +573,6 @@ async function mergeRemote() {
       };
     }
 
-    const solvedSnap = await mod.getDocs(mod.collection(db, "users", uid, "solved"));
     solvedSnap.forEach((docSnap) => {
       const data = docSnap.data();
       const problemId = data.problemId || docSnap.id;
@@ -560,8 +610,19 @@ async function mergeRemote() {
       queueProfile();
     }
     persistStore();
+    const nextSig = JSON.stringify({
+      displayName: active.store.profile.displayName || "",
+      username: active.store.profile.username || "",
+      totalSolved: Number(active.store.profile.totalSolved) || 0,
+      solvedCount: Object.keys(active.store.solved || {}).length,
+      lessonProgress: active.store.profile.lessonProgress || {},
+      onboarding: active.store.profile.onboarding || null,
+      heatmapCount: Object.values(active.store.profile.heatmap || {}).reduce((s, v) => s + (Number(v) || 0), 0),
+    });
+    return { remoteHasUsername, changed: prevSig !== nextSig };
   } catch (error) {
     console.warn("EXIOMATE: running from local cache because cloud sync is unavailable.", error);
+    return { remoteHasUsername: false, changed: false };
   }
 }
 
@@ -575,14 +636,23 @@ export async function loadUserData(user) {
           await ensureUsername();
           active.hydrated = true;
         } else {
-          await mergeRemote();
-          try {
-            await ensureUsername();
-          } catch (error) {
-            console.warn("EXIOMATE: username reservation deferred.", error);
+          const mergeResult = await mergeRemote();
+          if (!active.store.profile.username || !mergeResult?.remoteHasUsername) {
+            try {
+              await ensureUsername();
+            } catch (error) {
+              console.warn("EXIOMATE: username reservation deferred.", error);
+            }
           }
           active.hydrated = true;
           await flushQueue();
+          if (mergeResult?.changed && typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("algoverse:synced", {
+                detail: { profile: active.store.profile, changed: true },
+              })
+            );
+          }
         }
       })().finally(() => {
         active.loading = null;

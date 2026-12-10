@@ -1808,7 +1808,9 @@
 /* =============================================================== heatmap ==== */
 .heatmap {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+  min-width: 0;
 }
 
 .heatmap-head {
@@ -1838,10 +1840,15 @@
 
 .heatmap-body {
   min-height: 116px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .heat-year-scroll {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 4px;
 }
 

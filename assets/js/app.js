@@ -1,6 +1,6 @@
-import { getCurrentUser, isDemo, signOut, waitForAuth } from "../../firebase/auth.js";
-import { getProfile, hasFinishedOnboarding, hasPendingSync, loadUserData, saveProfile, streakInfo } from "../../firebase/firestore.js";
-import { getTracks } from "../../data/catalog.js";
+import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js";
+import { getProfile, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js";
+import { getPublicTracks } from "../../data/catalog.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId, syncActiveTrackFromProfile } from "./track-context.js";
 import { avatarMarkup, escapeHTML, icon, initTheme, toggleTheme, currentTheme, toast, wireAvatarFallbacks } from "./utils.js";
 
@@ -10,7 +10,6 @@ const NAV_ITEMS = [
   { id: "roadmap", label: "Topics", href: "roadmap.html", icon: "roadmap" },
   { id: "practice", label: "Practice", href: "practice.html", icon: "practice" },
   { id: "progress", label: "Progress", href: "progress.html", icon: "progress" },
-  { id: "companion", label: "Companion", href: "practice.html?companion=1", icon: "companion" },
 ];
 
 const TABBAR_ITEMS = [
@@ -47,7 +46,14 @@ function streakMarkup() {
 function trackSwitcherMarkup() {
   const current = activeTrack();
   if (!current) return "";
-  const options = getTracks()
+  const tracks = getPublicTracks();
+  if (tracks.length <= 1) {
+    return `<a class="track-switcher-trigger is-single" href="roadmap.html" aria-label="Active roadmap: ${escapeHTML(current.title)}">
+      <span class="track-switcher-dot" style="background:${escapeHTML(current.color || "#3B82A0")}"></span>
+      <span class="track-switcher-copy"><small>Roadmap</small><b>${escapeHTML(current.title)}</b></span>
+    </a>`;
+  }
+  const options = tracks
     .map((track) => {
       const isActive = track.id === current.id;
       return `<button class="track-menu-option${isActive ? " is-active" : ""}" type="button" role="option" aria-selected="${isActive}" data-track-id="${escapeHTML(track.id)}">
@@ -65,7 +71,7 @@ function trackSwitcherMarkup() {
     </button>
     <div class="track-menu" data-track-menu hidden role="listbox" aria-label="Tracks">
       ${options}
-      <a class="track-menu-all" href="tracks.html">${icon("layers", 14)} All tracks${getTracks().length > 1 ? ` (${getTracks().length})` : ""}</a>
+      <a class="track-menu-all" href="tracks.html">${icon("layers", 14)} All tracks (${tracks.length})</a>
     </div>
   </div>`;
 }
@@ -75,13 +81,14 @@ function buildHeader(active) {
   const demo = isDemo();
   const links = NAV_ITEMS.map(
     (item) =>
-      `<a class="nav-link${active === item.id ? " is-active" : ""}" data-nav="${item.id}" href="${item.href}" ${item.id === "companion" ? 'data-companion-link="1"' : ""}>${icon(item.icon, 17)}<span>${item.label}</span></a>`
+      `<a class="nav-link${active === item.id ? " is-active" : ""}" data-nav="${item.id}" href="${item.href}">${icon(item.icon, 17)}<span>${item.label}</span></a>`
   ).join("");
   return `
     <header class="app-header" id="app-header-inner">
       <a class="brand" href="dashboard.html" aria-label="EXIOMATE home">
-        <span class="brand-mark">${icon("sparkles", 20)}</span>
-        <span class="brand-word">EXIO<span>MATE</span></span>
+        <img class="brand-icon-img" src="assets/images/icon-192.png" alt="" width="38" height="38" />
+        <img class="brand-wordmark brand-wordmark-light" src="assets/images/wordmark-light.png" alt="EXIOMATE" />
+        <img class="brand-wordmark brand-wordmark-dark" src="assets/images/wordmark-dark.png" alt="EXIOMATE" />
       </a>
       <nav class="pill-nav" aria-label="Primary">
         ${links}
@@ -325,7 +332,7 @@ export function mountAppHeader(active) {
       if (!document.querySelector(".app-footer")) {
         const footer = document.createElement("footer");
         footer.className = "app-footer";
-        footer.innerHTML = `<span class="footer-brand">${icon("sparkles", 14)} EXIOMATE</span><span>Think deeply. Ship visually.</span><span class="footer-meta">${isDemo() ? "Local demo · " : ""}DSA, made visual.</span>`;
+        footer.innerHTML = `<span class="footer-brand"><img class="footer-logo-mark" src="assets/images/favicon-64.png" alt="" width="18" height="18" /> EXIOMATE</span><span>Think deeply. Ship visually.</span><span class="footer-meta">${isDemo() ? "Local demo · " : ""}DSA, made visual.</span>`;
         const shell = host.closest(".app-shell") || host.parentElement;
         if (shell) shell.append(footer);
         else host.after(footer);
@@ -342,52 +349,150 @@ export function mountAppHeader(active) {
       syncMobileTabbar(current);
     }
 
-    export async function initAppPage({ active = "dashboard", auth = true, skipOnboarding = false } = {}) {
+    function clearBootMask() {
+  document.documentElement.classList.remove("app-booting");
+}
+
+function cleanupStaleServiceWorker() {
+  try {
+    if ("serviceWorker" in navigator && typeof navigator.serviceWorker.getRegistrations === "function") {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) {
+          const url = registration.active?.scriptURL || registration.installing?.scriptURL || registration.waiting?.scriptURL || "";
+          if (url.endsWith("/sw.js")) {
+            registration.unregister().catch(() => {});
+          }
+        }
+      }).catch(() => {});
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+async function resolveOnboardingAndTrack(profile, skipOnboarding) {
+  if (profile && !skipOnboarding && !hasFinishedOnboarding(profile)) {
+    if (Number(profile.totalSolved) > 0) {
+      profile = await saveProfile({
+        onboarding: {
+          done: true,
+          goals: [],
+          tracks: ["python"],
+          activeTrack: "python",
+          level: "some",
+          dailyMinutes: 30,
+          completedAt: new Date().toISOString(),
+        },
+      });
+      setSelectedTrackId("python");
+    } else {
+      const next = encodeURIComponent(nextTarget());
+      window.location.replace(`onboarding.html?next=${next}`);
+      return { redirected: true, profile };
+    }
+  }
+
+  if (profile?.onboarding?.activeTrack && profile.onboarding.activeTrack !== selectedTrackId()) {
+    const prevSelected = selectedTrackId();
+    syncActiveTrackFromProfile(profile);
+    const nextSelected = selectedTrackId();
+    const page = window.location.pathname.split("/").pop() || "dashboard.html";
+    if (nextSelected !== prevSelected && ["dashboard.html", "roadmap.html", "progress.html", "tracks.html"].includes(page)) {
+      window.location.reload();
+      return { redirected: true, profile };
+    }
+  }
+
+  return { redirected: false, profile };
+}
+
+export async function initAppPage({ active = "dashboard", auth = true, skipOnboarding = false, mountHeader = true } = {}) {
       initTheme();
       document.documentElement.classList.add("js-ready");
+      cleanupStaleServiceWorker();
+      warmupCloud();
+
+      const cachedUser = getCachedUser();
+      const canHydrateLocally = Boolean(cachedUser && (isDemo() || hasLocalStore(cachedUser.uid)));
+
+      if (auth && canHydrateLocally) {
+        let profile = hydrateUserLocal(cachedUser);
+        const gate = await resolveOnboardingAndTrack(profile, skipOnboarding);
+        if (gate.redirected) return null;
+        profile = gate.profile;
+
+        if (mountHeader) mountAppHeader(active);
+        document.body.classList.add("is-ready");
+        clearBootMask();
+
+        if (!isDemo()) {
+          void (async () => {
+            try {
+              const authCheck = await verifyAuthStatus();
+              if (authCheck.status === "signed-out") {
+                window.location.replace(`auth.html?next=${encodeURIComponent(nextTarget())}`);
+                return;
+              }
+              if (authCheck.status !== "authenticated" || !authCheck.user) return;
+              const verified = authCheck.user;
+              if (verified.uid !== cachedUser.uid) {
+                await loadUserData(verified);
+                window.location.reload();
+                return;
+              }
+              await loadUserData(verified);
+              const syncedProfile = getProfile();
+              if (syncedProfile?.onboarding?.activeTrack && syncedProfile.onboarding.activeTrack !== selectedTrackId()) {
+                const prevSelected = selectedTrackId();
+                syncActiveTrackFromProfile(syncedProfile);
+                const nextSelected = selectedTrackId();
+                const page = window.location.pathname.split("/").pop() || "dashboard.html";
+                if (nextSelected !== prevSelected && ["dashboard.html", "roadmap.html", "progress.html", "tracks.html"].includes(page)) {
+                  window.location.reload();
+                  return;
+                }
+              }
+              if (mountHeader) refreshAppHeader(active);
+            } catch {
+              /* offline / cached store remains active */
+            }
+          })();
+        }
+
+        return { user: cachedUser, profile: getProfile(), demo: isDemo(), cached: true };
+      }
+
       let user = null;
       if (auth) {
         user = await requireUser();
         if (!user) return null;
       } else {
-        user = await getCurrentUser();
-        if (user) await loadUserData(user);
+        if (canHydrateLocally) {
+          hydrateUserLocal(cachedUser);
+          user = cachedUser;
+          if (!isDemo()) {
+            void waitForAuth()
+              .then((verified) => (verified ? loadUserData(verified) : null))
+              .then(() => { if (mountHeader) refreshAppHeader(active); })
+              .catch(() => {});
+          }
+        } else {
+          user = await getCurrentUser();
+          if (user) await loadUserData(user);
+        }
       }
 
       let profile = getProfile();
-      if (user && profile && !skipOnboarding && !hasFinishedOnboarding(profile)) {
-        if (Number(profile.totalSolved) > 0) {
-          profile = await saveProfile({
-            onboarding: {
-              done: true,
-              goals: [],
-              tracks: ["dsa"],
-              activeTrack: "dsa",
-              level: "some",
-              dailyMinutes: 30,
-              completedAt: new Date().toISOString(),
-            },
-          });
-          setSelectedTrackId("dsa");
-        } else {
-          const next = encodeURIComponent(nextTarget());
-          window.location.replace(`onboarding.html?next=${next}`);
-          return null;
-        }
+      if (user) {
+        const gate = await resolveOnboardingAndTrack(profile, skipOnboarding);
+        if (gate.redirected) return null;
+        profile = gate.profile;
       }
 
-      if (user && profile?.onboarding?.activeTrack && profile.onboarding.activeTrack !== selectedTrackId()) {
-        syncActiveTrackFromProfile(profile);
-        const page = window.location.pathname.split("/").pop() || "dashboard.html";
-        if (["dashboard.html", "roadmap.html", "progress.html", "tracks.html"].includes(page)) {
-          window.location.reload();
-          return null;
-        }
-      }
-
-      mountAppHeader(active);
+      if (mountHeader) mountAppHeader(active);
       document.body.classList.add("is-ready");
-      return { user, profile: getProfile(), demo: isDemo() };
+      clearBootMask();
+      return { user, profile: getProfile(), demo: isDemo(), cached: false };
     }
 
     export function setupUserSearchShortcut() {

@@ -18,63 +18,108 @@
   <meta property="og:description"
     content="Practice coding problems in EXIOMATE with verified browser tests and live visualization." />
   <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/app.js" />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="firebase/firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/lesson-focus.css?v=20261210" />
+  <script src="assets/js/boot.js?v=20261210"></script>
 </head>
 
-<body class="lesson-view practice-view">
+<body class="lesson-view practice-view lesson-focus">
   <div class="app-shell">
-    <div id="app-header"></div>
+    <header class="focus-bar solve-bar">
+      <a class="focus-brand" href="roadmap.html" aria-label="EXIOMATE roadmap">
+        <img class="focus-brand-mark" src="assets/images/icon-192.png" alt="" width="34" height="34" />
+        <img class="focus-brand-word focus-brand-word-light" src="assets/images/wordmark-light.png" alt="EXIOMATE" />
+        <img class="focus-brand-word focus-brand-word-dark" src="assets/images/wordmark-dark.png" alt="EXIOMATE" />
+      </a>
+      <div class="focus-progress solve-progress" aria-label="Lesson progress">
+        <span class="solve-progress-step is-done"><span data-icon="check" data-size="12"></span><span>Watch</span></span>
+        <span class="solve-progress-step is-done"><span data-icon="check" data-size="12"></span><span>Check</span></span>
+        <span class="solve-progress-step is-current"><i>3</i><span>Solve</span></span>
+      </div>
+      <div class="solve-bar-actions">
+        <button class="solve-bar-btn" type="button" id="topic-toggle" aria-label="Review topic lesson">
+          <span data-icon="book" data-size="14"></span>
+          <span>Lesson</span>
+        </button>
+        <button class="solve-bar-btn" type="button" data-companion-open aria-label="Open hints">
+          <span data-icon="lightbulb" data-size="14"></span>
+          <span>Hints</span>
+          <span class="solve-bar-count" id="hint-count">4</span>
+        </button>
+        <button class="solve-bar-btn" type="button" id="viz-toggle" aria-expanded="false" aria-controls="practice-viz-panel">
+          <span data-icon="eye" data-size="14"></span>
+          <span>Trace</span>
+        </button>
+        <a class="focus-exit" href="roadmap.html" aria-label="Exit to roadmap">
+          <span class="focus-exit-icon" data-icon="close" data-size="16"></span>
+          <span class="focus-exit-label">Exit</span>
+        </a>
+      </div>
+    </header>
+
     <main class="page-content lesson-page practice-page">
-      <div class="practice-page-inner">
-        <div class="practice-head">
-          <div class="practice-head-main">
-            <nav class="breadcrumbs" id="practice-breadcrumbs" aria-label="Breadcrumb">
-              <a href="roadmap.html">Roadmap</a>
-              <span data-icon="chevron-right" data-size="11"></span>
-              <a href="practice.html">Practice</a>
-            </nav>
-            <div class="practice-title-row">
-              <span class="mode-badge-slot" id="practice-mode-badge"></span>
-              <h1 id="problem-title">Loading problem…</h1>
-              <span class="badge-difficulty diff-easy" id="problem-difficulty">Easy</span>
-              <span class="solved-badge" id="problem-solved" hidden>
-                <span data-icon="check-circle" data-size="11"></span> Solved
-              </span>
+      <div class="practice-page-inner" data-solve-stage="think">
+        <div class="solve-flow-bar" id="solve-flow-bar" role="tablist" aria-label="Problem learning flow">
+          <button class="solve-flow-step is-active" type="button" role="tab" aria-selected="true" data-solve-stage-btn="think">
+            <span>1</span> Think (Animation)
+          </button>
+          <span class="solve-flow-sep" aria-hidden="true"></span>
+          <button class="solve-flow-step" type="button" role="tab" aria-selected="false" data-solve-stage-btn="read">
+            <span>2</span> Read question
+          </button>
+          <span class="solve-flow-sep" aria-hidden="true"></span>
+          <button class="solve-flow-step" type="button" role="tab" aria-selected="false" data-solve-stage-btn="code">
+            <span>3</span> Solve problem
+          </button>
+        </div>
+
+        <section class="solve-pre-stage" id="practice-stage-think">
+          <div class="solve-pre-card solve-think-card">
+            <div id="practice-think-host"></div>
+            <div class="solve-pre-actions">
+              <button class="btn btn-ghost btn-sm" type="button" data-goto-stage="code">Skip to coding</button>
+              <button class="btn btn-primary" type="button" id="think-continue-btn" data-goto-stage="read">
+                Continue to reading <span data-icon="arrow-right" data-size="15"></span>
+              </button>
             </div>
-            <div class="practice-meta" id="practice-meta"></div>
           </div>
-          <div class="practice-head-actions">
-            <a class="btn btn-ghost btn-sm" id="practice-prev" href="practice.html">
-              <span data-icon="arrow-left" data-size="14"></span> Previous
-            </a>
-            <a class="btn btn-ghost btn-sm" id="practice-next" href="practice.html">
-              Next <span data-icon="arrow-right" data-size="14"></span>
-            </a>
-            <button class="btn btn-ghost btn-sm" type="button" id="viz-toggle" aria-expanded="true"
-              aria-controls="practice-viz-panel">
-              <span data-icon="eye" data-size="14"></span> Visualizer
-            </button>
-            <button class="btn btn-soft btn-sm" type="button" data-companion-open>
-              <span data-icon="companion" data-size="15"></span> Hints <span class="badge-count"
-                id="hint-count">4</span>
-            </button>
+        </section>
+
+        <section class="solve-pre-stage" id="practice-stage-read" hidden>
+          <div class="solve-pre-card solve-read-card">
+            <div id="practice-read-host"></div>
+            <div class="solve-pre-actions">
+              <button class="btn btn-ghost btn-sm" type="button" data-goto-stage="think">
+                <span data-icon="arrow-left" data-size="14"></span> Replay animation
+              </button>
+              <button class="btn btn-primary" type="button" id="read-continue-btn" data-goto-stage="code">
+                Open coding problem <span data-icon="arrow-right" data-size="15"></span>
+              </button>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div class="practice-banner" id="practice-banner" hidden>
-          <span data-icon="info" data-size="15"></span>
-          <span><b>Preview runtime.</b> EXIOMATE executes the Python subset live. Java and C starter files are provided
-            for reference only.</span>
-        </div>
-
+        <div id="practice-stage-code" hidden>
         <div class="practice-mobile-tabs" id="practice-mobile-tabs" role="tablist"
           aria-label="Practice workspace panels">
           <button class="practice-mobile-tab is-active" type="button" role="tab" aria-selected="true"
@@ -85,14 +130,25 @@
             data-mobile-pane="tests">Tests <span class="mobile-tab-badge" id="mobile-tests-badge"
               hidden></span></button>
           <button class="practice-mobile-tab" type="button" role="tab" aria-selected="false"
-            data-mobile-pane="viz">Visualizer</button>
+            data-mobile-pane="viz">Trace</button>
         </div>
 
-        <div class="practice-grid" id="practice-grid">
+        <div class="practice-grid is-viz-collapsed" id="practice-grid">
           <aside class="problem-panel">
-            <div class="practice-panel-head">
-              <span id="practice-step-badge"></span>
-              <span id="practice-step-label">Practice</span>
+            <div class="solve-problem-head">
+              <nav class="breadcrumbs" id="practice-breadcrumbs" aria-label="Breadcrumb">
+                <a href="roadmap.html">Python</a>
+                <span data-icon="chevron-right" data-size="11"></span>
+                <span>Solve</span>
+              </nav>
+              <div class="practice-title-row">
+                <h1 id="problem-title">Loading problem…</h1>
+                <span class="badge-difficulty diff-easy" id="problem-difficulty">Easy</span>
+                <span class="solved-badge" id="problem-solved" hidden>
+                  <span data-icon="check-circle" data-size="11"></span> Solved
+                </span>
+              </div>
+              <div class="solve-problem-meta" id="practice-meta"></div>
             </div>
             <div class="problem-scroll">
               <div class="problem-pane" id="problem-description"></div>
@@ -100,7 +156,7 @@
             <div class="problem-panel-foot">
               <a id="problem-prev-link" href="practice.html"><span data-icon="arrow-left" data-size="13"></span>
                 Previous</a>
-              <span class="muted" id="problem-position" style="font-size:.6rem">1 / 3</span>
+              <span class="muted" id="problem-position" style="font-size:.66rem">1 / 2</span>
               <a id="problem-next-link" href="practice.html">Next <span data-icon="arrow-right"
                   data-size="13"></span></a>
             </div>
@@ -112,10 +168,9 @@
                 <div class="work-card-head-left">
                   <span data-icon="code" data-size="16"></span>
                   <strong>solution.py</strong>
-                  <span>Python subset</span>
+                  <span class="editor-head-sub">Python · auto-indent 4sp</span>
                 </div>
                 <div class="work-card-head-right">
-                  <span class="work-lang-select"><span data-icon="code" data-size="12"></span> Python</span>
                   <button class="work-icon-btn" type="button" id="reset-code" title="Reset to starter code"
                     aria-label="Reset to starter code">
                     <span data-icon="reset" data-size="15"></span>
@@ -129,9 +184,11 @@
                   <span>Write your solution, then run all tests.</span>
                 </div>
                 <div class="editor-actionbar-right">
-                  <span class="editor-kbd"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
                   <button class="btn btn-ghost btn-sm" type="button" id="run-trace">
-                    <span data-icon="play" data-size="13"></span> Trace
+                    <span data-icon="play" data-size="13"></span> Trace step
+                  </button>
+                  <button class="btn btn-primary btn-sm" type="button" id="lesson-primary" data-run-primary>
+                    <span data-icon="check-circle" data-size="14"></span> Run &amp; check
                   </button>
                 </div>
               </div>
@@ -149,8 +206,8 @@
                 </div>
               </div>
               <div class="result-placeholder" id="result-placeholder">
-                <span data-icon="check-circle" data-size="18"></span>
-                <span>Run and check to see each test result here.</span>
+                <span data-icon="check-circle" data-size="16"></span>
+                <span>Run &amp; check to verify every test case.</span>
               </div>
               <div id="test-summary"></div>
               <div class="test-list" id="test-list"></div>
@@ -162,35 +219,54 @@
             <div class="work-card-head">
               <div class="work-card-head-left">
                 <span data-icon="eye" data-size="16"></span>
-                <strong>Visualizer</strong>
-                <span id="practice-engine">Array</span>
+                <strong>Execution trace</strong>
+                <span id="practice-engine">Flow</span>
               </div>
               <div class="work-card-head-right">
-                <button class="work-icon-btn" type="button" data-viz-toggle aria-label="Collapse visualizer"
-                  title="Collapse visualizer">
-                  <span data-icon="panel-right" data-size="15"></span>
+                <button class="work-icon-btn" type="button" data-viz-toggle aria-label="Close trace"
+                  title="Close trace">
+                  <span data-icon="close" data-size="15"></span>
                 </button>
               </div>
             </div>
             <div class="viz-panel-body">
-              <div class="viz-legend-strip" aria-label="Visualizer colour legend">
-                <span><i class="viz-dot info"></i>Current</span>
-                <span><i class="viz-dot warn"></i>Comparing</span>
-                <span><i class="viz-dot orange"></i>Changed</span>
-                <span><i class="viz-dot ok"></i>Done</span>
-              </div>
               <div class="viz-stage" id="practice-viz" aria-live="polite"></div>
               <div class="viz-controls" id="practice-controls"></div>
               <div class="viz-narration">
-                <span class="viz-narration-label">Narration</span>
-                <div class="viz-description" id="practice-description" aria-live="polite">Run your code to generate a
-                  trace you can scrub through.</div>
+                <div class="viz-description" id="practice-description" aria-live="polite">Click Trace step to watch your code execute line by line.</div>
               </div>
             </div>
           </aside>
         </div>
+        </div>
       </div>
     </main>
+  </div>
+
+  <div class="completion-overlay" id="approach-overlay" hidden>
+    <section class="approach-modal-card" role="dialog" aria-modal="true" aria-label="Problem approach animation">
+      <button class="completion-close" type="button" id="approach-close" aria-label="Close approach animation">
+        <span data-icon="close" data-size="17"></span>
+      </button>
+      <div id="practice-approach-host"></div>
+      <div class="approach-foot">
+        <span class="muted" style="font-size:.78rem">Spot the rule first — then turn those 3 steps into Python.</span>
+        <button class="btn btn-primary btn-sm" type="button" id="approach-start">Start coding</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="completion-overlay" id="topic-overlay" hidden>
+    <section class="approach-modal-card topic-modal-card" role="dialog" aria-modal="true" aria-labelledby="topic-modal-title">
+      <button class="completion-close" type="button" id="topic-close" aria-label="Close topic lesson">
+        <span data-icon="close" data-size="17"></span>
+      </button>
+      <div id="practice-topic-host"></div>
+      <div class="approach-foot">
+        <a class="btn btn-ghost btn-sm" id="topic-open-full" href="topic.html">Open full Watch screen <span data-icon="arrow-right" data-size="13"></span></a>
+        <button class="btn btn-primary btn-sm" type="button" id="topic-back">Back to problem</button>
+      </div>
+    </section>
   </div>
 
   <div class="completion-overlay" id="completion-overlay" hidden>
@@ -199,40 +275,28 @@
         <span data-icon="close" data-size="17"></span>
       </button>
       <span class="completion-mark"><span data-icon="check" data-size="26"></span></span>
-      <span class="eyebrow">Practice complete</span>
+      <span class="eyebrow">Step complete</span>
       <h2 id="completion-title">Every test passed.</h2>
-      <p id="completion-copy">The step is counted. Keep the lesson moving.</p>
+      <p id="completion-copy">The solution is saved and this step is complete.</p>
       <div class="completion-stats" id="completion-stats"></div>
       <div class="completion-learned">
-        <span class="completion-label">What you just proved</span>
+        <span class="completion-label">What you proved</span>
         <ul id="completion-learned"></ul>
       </div>
       <div class="completion-actions">
-        <button class="btn btn-ghost btn-sm" type="button" id="completion-github" disabled
-          title="GitHub push arrives in a later phase">
-          <span data-icon="github" data-size="15"></span> Push to GitHub <span class="coming-soon">soon</span>
-        </button>
-        <button class="btn btn-ghost btn-sm" type="button" id="completion-stay">Keep reviewing</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="completion-stay">Keep coding</button>
         <a class="btn btn-primary btn-sm" id="completion-next" href="roadmap.html">Next step</a>
       </div>
     </section>
   </div>
 
-  <nav class="lesson-bar practice-lesson-bar" id="practice-lesson-bar" aria-label="Practice actions">
+  <nav class="lesson-bar practice-lesson-bar solve-mobile-bar" id="practice-lesson-bar" aria-label="Mobile solve actions">
     <div class="lesson-bar-inner">
       <button class="btn btn-ghost btn-sm lesson-back" type="button" id="lesson-back">
         <span data-icon="arrow-left" data-size="14"></span> Back
       </button>
-      <div class="lesson-bar-context">
-        <span class="lesson-bar-badge" id="lesson-bar-badge"></span>
-        <div class="lesson-bar-copy">
-          <strong id="lesson-bar-title">Practice</strong>
-          <span id="lesson-bar-caption">Run and check</span>
-        </div>
-      </div>
       <div class="lesson-bar-actions">
-        <span class="lesson-kbd"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
-        <button class="btn btn-primary" type="button" id="lesson-primary">
+        <button class="btn btn-primary" type="button" id="mobile-run-primary" data-run-primary>
           <span data-icon="check-circle" data-size="15"></span> Run &amp; check
         </button>
       </div>
@@ -240,45 +304,19 @@
   </nav>
 
   <div class="companion-root" id="companion-root">
-    <button class="companion-fab" id="companion-fab" type="button" aria-label="Open Companion hints"
-      aria-expanded="false">
-      <span class="companion-fab-icon" data-icon="companion" data-size="18"></span>
-      <span class="companion-fab-copy">
-        <strong>Companion</strong>
-        <small>Stuck? Take one small hint.</small>
-      </span>
-      <span class="companion-fab-badge" id="companion-fab-badge">4</span>
-    </button>
-
-    <aside class="companion-drawer" id="companion-drawer" role="dialog" aria-modal="true" aria-label="Companion hints"
+    <aside class="companion-drawer" id="companion-drawer" role="dialog" aria-modal="true" aria-label="Hints"
       aria-hidden="true">
       <div class="companion-head">
-        <span class="companion-avatar" data-icon="companion" data-size="17"></span>
+        <span class="companion-avatar" data-icon="lightbulb" data-size="17"></span>
         <div class="companion-head-copy">
-          <strong>Companion <span class="status-dot"></span></strong>
-          <span>Layered hints, never the full answer first</span>
+          <strong>Step-by-step hints</strong>
+          <span>One gentle nudge at a time</span>
         </div>
-        <button class="companion-close" type="button" id="companion-close" aria-label="Close Companion">
+        <button class="companion-close" type="button" id="companion-close" aria-label="Close hints">
           <span data-icon="close" data-size="17"></span>
         </button>
       </div>
       <div class="companion-body">
-        <div class="companion-status-card">
-          <div class="companion-status-head">
-            <span class="companion-status-label" id="companion-status-label"><i class="idle-dot"></i> <span>Working
-                quietly</span></span>
-            <span class="companion-idle-timer" id="companion-idle-timer">60s</span>
-          </div>
-          <p class="companion-status-text" id="companion-status-text">I’ll stay quiet while you work. If you stall for a
-            moment, I’ll offer a nudge.</p>
-          <div class="companion-idle-track"><i id="companion-idle-fill" style="width:0%"></i></div>
-        </div>
-
-        <div class="companion-message" id="companion-message">
-          <span data-icon="lightbulb" data-size="15"></span>
-          <span><strong>Try first.</strong> A hint is most useful after you have named what you are stuck on.</span>
-        </div>
-
         <div class="companion-section-title">
           <span>Hints</span>
           <span id="companion-hint-count">0 / 4 revealed</span>
@@ -290,7 +328,7 @@
             <span data-icon="lightbulb" data-size="13"></span> Reveal a hint
           </button>
           <button class="btn btn-ghost btn-sm" type="button" id="companion-preview" disabled>
-            <span data-icon="eye" data-size="13"></span> Preview state
+            <span data-icon="eye" data-size="13"></span> Preview trace
           </button>
         </div>
 
@@ -298,14 +336,14 @@
       </div>
       <div class="companion-foot">
         <span data-icon="clock" data-size="13"></span>
-        <span>Idle threshold: <b id="companion-threshold">60s</b></span>
-        <a href="settings.html">Change</a>
+        <span>Idle helper: <b id="companion-threshold">60s</b></span>
+        <a href="settings.html">Settings</a>
       </div>
     </aside>
   </div>
   <div class="companion-backdrop" id="companion-backdrop"></div>
 
-  <script type="module" src="assets/js/pages/practice.js?v=20261207"></script>
+  <script type="module" src="assets/js/pages/practice.js?v=20261210"></script>
 </body>
 
 </html>

@@ -18,14 +18,27 @@
   <meta property="og:description"
     content="The full EXIOMATE DSA roadmap: 16 structured levels from execution foundations to advanced data structures." />
   <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/app.js" />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="firebase/firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
+  <script src="assets/js/boot.js?v=20261210"></script>
 </head>
 
 <body>
@@ -36,12 +49,11 @@
         <section class="roadmap-banner">
           <div class="roadmap-banner-copy">
             <span class="eyebrow"><span data-icon="roadmap" data-size="13"></span>The full path</span>
-            <h1>One roadmap. Sixteen levels.</h1>
-            <p>Each level introduces one mental model, one visualizer, and a small set of problems. Finish the level to
-              make the next one feel obvious — not lucky.</p>
+            <h1 id="roadmap-banner-title">Python Mastery. 20 levels across 5 stages.</h1>
+            <p id="roadmap-banner-copy">Each level opens with guided Watch code-and-animation lessons, a quick comprehension check, and hands-on Python challenges in your browser.</p>
             <div class="roadmap-banner-stats">
-              <div><b id="roadmap-levels-done">0 / 16</b><span>levels complete</span></div>
-              <div><b id="roadmap-solved">0 / 36</b><span>challenges solved</span></div>
+              <div><b id="roadmap-levels-done">0 / 20</b><span>levels complete</span></div>
+              <div><b id="roadmap-solved">0 / 52</b><span>challenges solved</span></div>
               <div><b id="roadmap-next-level">Level 1</b><span>next up</span></div>
             </div>
           </div>
@@ -56,18 +68,20 @@
         <div class="roadmap-resume">
           <span class="roadmap-resume-icon" data-icon="play" data-size="17"></span>
           <div class="roadmap-resume-copy">
-            <strong id="roadmap-resume-title">Start with Foundations &amp; Big-O</strong>
-            <span id="roadmap-resume-caption">18 minutes · execution flow</span>
+            <strong id="roadmap-resume-title">Start with What Programming &amp; Python Are</strong>
+            <span id="roadmap-resume-caption">16 minutes · execution flow</span>
           </div>
-          <a class="btn btn-primary btn-sm" id="roadmap-resume-link" href="topic.html?topic=foundations">
+          <a class="btn btn-primary btn-sm" id="roadmap-resume-link" href="topic.html?topic=py-intro-basics">
             Continue <span data-icon="arrow-right" data-size="14"></span>
           </a>
         </div>
 
-        <div class="roadmap-toolbar" style="margin-top:20px">
+        <div class="roadmap-stages" id="roadmap-stages" role="group" aria-label="Filter by learning stage"></div>
+
+        <div class="roadmap-toolbar" style="margin-top:16px">
           <div class="roadmap-toolbar-copy">
-            <h2>Your levels</h2>
-            <p id="roadmap-result-count">16 levels · all topics</p>
+            <h2>Your curriculum</h2>
+            <p id="roadmap-result-count">20 levels · 5 stages</p>
           </div>
           <div class="roadmap-tools">
             <div class="segmented" role="group" aria-label="Filter levels">
@@ -78,7 +92,7 @@
             </div>
             <label class="roadmap-search">
               <span data-icon="search" data-size="15"></span>
-              <input class="input" id="roadmap-search" type="search" placeholder="Find a topic" autocomplete="off" />
+              <input class="input" id="roadmap-search" type="search" placeholder="Find topic, level, or project" autocomplete="off" />
             </label>
           </div>
         </div>
@@ -94,7 +108,7 @@
     </main>
   </div>
 
-  <script type="module" src="assets/js/pages/roadmap.js?v=20261207"></script>
+  <script type="module" src="assets/js/pages/roadmap.js?v=20261210"></script>
 </body>
 
 </html>

@@ -35,6 +35,9 @@ if (boot) {
     host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 16));
   });
   initDashboard();
+  window.addEventListener("algoverse:synced", (event) => {
+    if (event.detail?.changed) initDashboard();
+  });
 }
 
 function topicProgress(topic) {
@@ -195,9 +198,7 @@ function renderContinueHero(target) {
     ? "Unlock module"
     : step?.mode === "practice"
       ? "Start problem"
-      : step?.mode === "interact"
-        ? "Try it"
-        : "Continue";
+      : "Continue";
   link.href = target.href;
   note.textContent = target.state.complete
     ? "This lesson is complete. Continue to the next one."
@@ -207,13 +208,14 @@ function renderContinueHero(target) {
 function renderTimeline() {
   const host = $("#dashboard-timeline");
   const records = recentSolves();
+  const firstProblem = PROBLEMS[0];
   if (!records.length) {
     host.innerHTML = `
       <div class="empty-state">
         ${icon("spark", 26)}
         <strong>No wins logged yet</strong>
         <p>Solve your first problem and it will appear here with a timestamp. The first one is always the hardest.</p>
-        <a class="btn btn-primary btn-sm" href="practice.html?problem=sum-first-n">Start problem one ${icon("arrow-right", 14)}</a>
+        <a class="btn btn-primary btn-sm" href="${firstProblem ? `practice.html?problem=${encodeURIComponent(firstProblem.id)}` : "roadmap.html"}">Start problem one ${icon("arrow-right", 14)}</a>
       </div>`;
     return;
   }
@@ -241,10 +243,10 @@ function renderPlan({ heatmap, continueTarget, solvedCount }) {
   const rows = getTrackLessonStates(ACTIVE_TRACK);
   const stepFor = (row, mode) => row?.state.steps.find((step) => step.mode === mode) || null;
 
-  let interactRow = rows.find((row) => {
-    const step = stepFor(row, "interact");
+  let watchRow = rows.find((row) => {
+    const step = stepFor(row, "watch");
     return step && !step.done;
-  }) || rows.find((row) => stepFor(row, "interact")) || rows[0];
+  }) || rows.find((row) => stepFor(row, "watch")) || rows[0];
 
   let practiceRow = rows.find((row) => {
     const step = stepFor(row, "practice");
@@ -256,7 +258,7 @@ function renderPlan({ heatmap, continueTarget, solvedCount }) {
     return isTopicLocked(ACTIVE_TRACK, row.topic, { state: row.state }) ? premiumHref(row.topic) : lessonStepHref(row.topic, step);
   };
 
-  const interactStep = stepFor(interactRow, "interact");
+  const watchStep = stepFor(watchRow, "watch");
   const practiceStep = stepFor(practiceRow, "practice");
   const items = [
     {
@@ -266,10 +268,10 @@ function renderPlan({ heatmap, continueTarget, solvedCount }) {
       href: continueTarget?.href || "tracks.html",
     },
     {
-      done: Boolean(interactStep?.done),
-      title: interactStep ? `${interactRow.topic.title}: ${interactStep.title}` : "Try a visualizer",
-      note: interactStep ? "Run the trace once and watch the idea move." : "Open any topic to explore its demo.",
-      href: planHref(interactRow, interactStep),
+      done: Boolean(watchStep?.done),
+      title: watchStep ? `${watchRow.topic.title}: ${watchStep.title}` : "Watch a short lesson",
+      note: watchStep ? "One motion clip, then two quick checks." : "Open any topic to start watching.",
+      href: planHref(watchRow, watchStep),
     },
     {
       done: Boolean(practiceStep?.done),

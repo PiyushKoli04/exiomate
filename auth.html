@@ -22,22 +22,30 @@
   <meta name="twitter:title" content="Sign in — EXIOMATE" />
   <meta name="twitter:description" content="Continue your visual data structures and algorithms roadmap on EXIOMATE." />
   <meta name="twitter:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
+  <script src="assets/js/boot.js?v=20261210"></script>
 </head>
 
 <body class="auth-page">
   <div class="auth-shell">
     <aside class="auth-aside">
         <a class="brand" href="index.html" aria-label="Back to EXIOMATE home">
-          <span class="brand-mark" data-icon="sparkles" data-size="20"></span>
-          <span class="brand-word">EXIO<span>MATE</span></span>
+          <img class="brand-stacked-logo" src="assets/images/logo-stacked.png" alt="Exiomate" width="94" height="94" />
         </a>
         <div class="auth-aside-copy">
           <span class="eyebrow" style="color:#f0a078">Your next level</span>
@@ -65,8 +73,9 @@
       <div class="auth-main-inner">
         <div class="auth-top">
             <a class="brand" href="index.html" aria-label="EXIOMATE home">
-              <span class="brand-mark" data-icon="sparkles" data-size="18"></span>
-              <span class="brand-word">EXIO<span>MATE</span></span>
+              <img class="brand-icon-img" src="assets/images/icon-192.png" alt="" width="34" height="34" />
+              <img class="brand-wordmark brand-wordmark-light" src="assets/images/wordmark-light.png" alt="EXIOMATE" />
+              <img class="brand-wordmark brand-wordmark-dark" src="assets/images/wordmark-dark.png" alt="EXIOMATE" />
             </a>
             <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"></button>
         </div>
@@ -163,7 +172,7 @@
     </main>
   </div>
 
-  <script type="module" src="assets/js/pages/auth-page.js?v=20261207"></script>
+  <script type="module" src="assets/js/pages/auth-page.js?v=20261210"></script>
 </body>
 
 </html>

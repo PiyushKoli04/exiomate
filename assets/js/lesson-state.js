@@ -1,26 +1,26 @@
 export const MODE_META = Object.freeze({
-  study: {
-    mode: "study",
-    label: "Study",
-    name: "Study",
-    icon: "book",
-    action: "Next",
-    accent: "study",
-    blurb: "Read one short card, then move on.",
-  },
-  interact: {
-    mode: "interact",
-    label: "Hands-on",
-    name: "Interact",
+  watch: {
+    mode: "watch",
+    label: "Watch",
+    name: "Watch",
     icon: "play",
-    action: "Try it",
-    accent: "interact",
-    blurb: "Run the visualizer once and follow the trace.",
+    action: "Continue",
+    accent: "watch",
+    blurb: "Watch one short motion lesson with narration.",
+  },
+  check: {
+    mode: "check",
+    label: "Check",
+    name: "Check",
+    icon: "target",
+    action: "Continue",
+    accent: "check",
+    blurb: "Answer a couple of quick questions to confirm it landed.",
   },
   practice: {
     mode: "practice",
-    label: "Practice",
-    name: "Practice",
+    label: "Solve",
+    name: "Solve",
     icon: "code",
     action: "Start problem",
     accent: "practice",
@@ -37,8 +37,15 @@ export const MODE_META = Object.freeze({
   },
 });
 
+function normalizeMode(mode) {
+  if (mode === "study") return "watch";
+  if (mode === "interact") return "check";
+  return mode;
+}
+
 export function modeMeta(mode) {
-  return MODE_META[mode] || MODE_META.study;
+  const key = normalizeMode(mode);
+  return MODE_META[key] || MODE_META.watch;
 }
 
 function normalizeProgress(value) {
@@ -61,24 +68,27 @@ export function buildLessonState(topic, { lessonProgress = {}, solvedIds = [] } 
   const storedCompleted = normalizeProgress(progress.completed);
   const solved = normalizeSolvedIds(solvedIds);
 
-  const modeTotals = { study: 0, interact: 0, practice: 0 };
+  const modeTotals = { watch: 0, check: 0, practice: 0 };
   for (const step of steps) {
-    if (step.mode in modeTotals) modeTotals[step.mode] += 1;
+    const mode = normalizeMode(step.mode);
+    if (mode in modeTotals) modeTotals[mode] += 1;
   }
-  const modeSeen = { study: 0, interact: 0, practice: 0 };
+  const modeSeen = { watch: 0, check: 0, practice: 0 };
 
   const decorated = steps.map((step, index) => {
-    const meta = modeMeta(step.mode);
-    const modeIndex = step.mode in modeSeen ? (modeSeen[step.mode] += 1) : 0;
-    const solvedPractice = step.mode === "practice" && solved.has(step.problemId);
-    const markedDone = step.mode === "study" || step.mode === "interact" ? Boolean(storedCompleted[step.id]) : false;
+    const mode = normalizeMode(step.mode);
+    const meta = modeMeta(mode);
+    const modeIndex = mode in modeSeen ? (modeSeen[mode] += 1) : 0;
+    const solvedPractice = mode === "practice" && solved.has(step.problemId);
+    const markedDone = mode === "watch" || mode === "check" ? Boolean(storedCompleted[step.id]) : false;
     return {
       ...step,
+      mode,
       index,
       meta,
       modeIndex,
-      modeTotal: modeTotals[step.mode] || 0,
-      label: step.mode === "practice" || step.mode === "study" ? `${meta.label} ${modeIndex}` : meta.label,
+      modeTotal: modeTotals[mode] || 0,
+      label: meta.label,
       done: solvedPractice || markedDone,
       solvedPractice,
       markedDone,
@@ -103,7 +113,8 @@ export function buildLessonState(topic, { lessonProgress = {}, solvedIds = [] } 
 
   const completedSteps = finalSteps.filter((step) => step.mode !== "done" && step.done).length;
   const totalSteps = meaningful.length;
-  const counts = { study: { done: 0, total: modeTotals.study }, interact: { done: 0, total: modeTotals.interact }, practice: { done: 0, total: modeTotals.practice } };
+  const topicSolved = decorated.some((step) => step.solvedPractice);
+  const counts = { watch: { done: 0, total: modeTotals.watch }, check: { done: 0, total: modeTotals.check }, practice: { done: 0, total: modeTotals.practice } };
   for (const step of finalSteps) {
     if (step.mode in counts && step.done) counts[step.mode].done += 1;
   }
@@ -121,7 +132,7 @@ export function buildLessonState(topic, { lessonProgress = {}, solvedIds = [] } 
     percent: totalSteps ? Math.round((completedSteps / totalSteps) * 100) : 0,
     complete: allDone,
     counts,
-    started: Boolean(progress.startedAt || progress.currentStepId || Object.keys(storedCompleted).length || solved.size),
+    started: Boolean(progress.startedAt || progress.currentStepId || Object.keys(storedCompleted).length || topicSolved),
     startedAt: progress.startedAt || null,
     updatedAt: progress.updatedAt || null,
   };

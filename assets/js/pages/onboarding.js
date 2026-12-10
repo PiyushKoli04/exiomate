@@ -5,14 +5,10 @@ import { setSelectedTrackId } from "../track-context.js";
 import { $, $$, escapeHTML, getParam, icon, toast } from "../utils.js";
 
 const GOALS = [
-  { id: "interviews", label: "Crack coding interviews", note: "DSA patterns, complexity and timed practice.", tracks: ["dsa"], icon: "target" },
-  { id: "python", label: "Learn Python", note: "From first variables to a small project.", tracks: ["python"], icon: "code" },
-  { id: "data", label: "Become a data analyst or scientist", note: "NumPy, pandas, cleaning and analysis.", tracks: ["datascience"], icon: "chart" },
-  { id: "security", label: "Break into cybersecurity", note: "Defensive labs, hashing and log analysis.", tracks: ["cybersecurity"], icon: "shield" },
-  { id: "java", label: "Learn Java for backend", note: "Syntax, OOP, collections and a project.", tracks: ["java"], icon: "stack" },
-  { id: "sql", label: "Learn SQL and databases", note: "Queries, joins, indexes and schema design.", tracks: ["sql"], icon: "grid" },
-  { id: "web", label: "Build websites", note: "HTML, CSS and JavaScript in a sandbox.", tracks: ["web"], icon: "globe" },
-  { id: "ai", label: "Understand AI and ML", note: "Vectors, regression and gradient descent.", tracks: ["aiml"], icon: "brain" },
+  { id: "basics", label: "Start Python from zero", note: "Variables, conditions and loops explained visually.", tracks: ["python"], icon: "spark" },
+  { id: "fluency", label: "Build daily coding fluency", note: "Strings, lists, dictionaries and clean functions.", tracks: ["python"], icon: "code" },
+  { id: "parsing", label: "Work with text and files", note: "Comprehensions, config parsing and recursion.", tracks: ["python"], icon: "list" },
+  { id: "project", label: "Ship a Python mini-project", note: "Combine what you learned into a sorted grade report.", tracks: ["python"], icon: "award" },
 ];
 
 const LEVELS = [
@@ -301,7 +297,7 @@ function initOnboarding(boot) {
     saving = true;
     updateButtons();
     const tracks = selectedTrackIds();
-    const finalTracks = tracks.length ? tracks : ["dsa"];
+    const finalTracks = tracks.length ? tracks : ["python"];
     const activeTrackId = finalTracks[0];
     try {
       await saveProfile({
@@ -317,7 +313,7 @@ function initOnboarding(boot) {
         },
       });
       setSelectedTrackId(activeTrackId);
-      window.location.href = safeNext(getParam("next")) || "tracks.html";
+      window.location.href = safeNext(getParam("next")) || "roadmap.html";
     } catch (error) {
       saving = false;
       updateButtons();

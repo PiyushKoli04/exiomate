@@ -32,14 +32,23 @@
     content="Interactive DSA visualizers, guided Study-Try-Practice lessons, and verified coding challenges in your browser." />
   <meta name="twitter:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
   <meta name="twitter:image:alt" content="EXIOMATE interactive algorithm visualizer preview" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
+  <script src="assets/js/boot.js?v=20261210"></script>
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -56,7 +65,7 @@
           "@id": "https://exiomate.syntaxsyndicate.co.in/#organization",
           "name": "EXIOMATE",
           "url": "https://exiomate.syntaxsyndicate.co.in/",
-          "logo": "https://exiomate.syntaxsyndicate.co.in/assets/images/icon-512.png"
+          "logo": "https://exiomate.syntaxsyndicate.co.in/assets/images/image.png"
         },
         {
           "@type": "SoftwareApplication",
@@ -81,13 +90,13 @@
   <div class="landing-shell">
     <header class="landing-header">
         <a class="brand" href="index.html" aria-label="EXIOMATE home">
-          <span class="brand-mark" data-icon="sparkles" data-size="20"></span>
-          <span class="brand-word">EXIO<span>MATE</span></span>
+          <img class="brand-icon-img" src="assets/images/icon-192.png" alt="" width="38" height="38" />
+          <img class="brand-wordmark brand-wordmark-light" src="assets/images/wordmark-light.png" alt="EXIOMATE" />
+          <img class="brand-wordmark brand-wordmark-dark" src="assets/images/wordmark-dark.png" alt="EXIOMATE" />
         </a>
         <nav class="landing-nav" aria-label="Landing navigation">
           <a href="#how-it-works">How it works</a>
           <a href="#roadmap-preview">Roadmap</a>
-          <a href="#companion">Companion</a>
         </nav>
         <div class="landing-actions">
           <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle theme"></button>
@@ -106,8 +115,6 @@
           data-size="15"></span></a>
       <a class="landing-drawer-link" href="#roadmap-preview"><span>16-level roadmap</span><span
           data-icon="chevron-right" data-size="15"></span></a>
-      <a class="landing-drawer-link" href="#companion"><span>Companion hints</span><span data-icon="chevron-right"
-          data-size="15"></span></a>
       <div class="landing-drawer-actions">
         <a class="btn btn-ghost btn-sm" href="auth.html" data-signin-link>Sign in</a>
         <a class="btn btn-primary btn-sm" href="auth.html?mode=signup" data-auth-cta>Start learning</a>
@@ -371,8 +378,9 @@
     <footer class="landing-footer">
       <div class="landing-footer-brand">
           <a class="brand" href="index.html" aria-label="EXIOMATE home">
-            <span class="brand-mark" data-icon="sparkles" data-size="18"></span>
-            <span class="brand-word">EXIO<span>MATE</span></span>
+            <img class="brand-icon-img" src="assets/images/icon-192.png" alt="" width="36" height="36" />
+            <img class="brand-wordmark brand-wordmark-light" src="assets/images/wordmark-light.png" alt="EXIOMATE" />
+            <img class="brand-wordmark brand-wordmark-dark" src="assets/images/wordmark-dark.png" alt="EXIOMATE" />
           </a>
           <p>Built as a static, visual-first DSA school. Your progress, your pace, your browser.</p>
       </div>
@@ -395,7 +403,7 @@
     </footer>
   </div>
 
-  <script type="module" src="assets/js/pages/landing.js?v=20261207"></script>
+  <script type="module" src="assets/js/pages/landing.js?v=20261210"></script>
 </body>
 
 </html>

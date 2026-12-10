@@ -110,8 +110,9 @@ function renderVisitorHeader() {
   host.innerHTML = `
     <header class="app-header" id="visitor-header">
       <a class="brand" href="index.html" aria-label="EXIOMATE home">
-        <span class="brand-mark">${icon("sparkles", 20)}</span>
-        <span class="brand-word">EXIO<span>MATE</span></span>
+        <img class="brand-icon-img" src="assets/images/icon-192.png" alt="" width="38" height="38" />
+        <img class="brand-wordmark brand-wordmark-light" src="assets/images/wordmark-light.png" alt="EXIOMATE" />
+        <img class="brand-wordmark brand-wordmark-dark" src="assets/images/wordmark-dark.png" alt="EXIOMATE" />
       </a>
       <div class="header-actions">
         <button class="icon-btn" type="button" data-profile-theme aria-label="Toggle theme"></button>

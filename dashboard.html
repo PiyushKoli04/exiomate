@@ -15,15 +15,28 @@
   <meta property="og:title" content="Overview — EXIOMATE" />
   <meta property="og:description" content="Your EXIOMATE overview: streak, roadmap progress, recent activity, and today's learning plan." />
   <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/app.js" />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="firebase/firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
+  <script src="assets/js/boot.js?v=20261210"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -241,6 +254,6 @@
     </main>
   </div>
 
-  <script type="module" src="assets/js/pages/dashboard.js?v=20261207"></script>
+  <script type="module" src="assets/js/pages/dashboard.js?v=20261210"></script>
 </body>
 </html>

@@ -2,8 +2,10 @@ import { FIREBASE_VERSION, firebaseConfig, isDemoMode } from "./firebase-config.
 
 const SESSION_KEY = "algoverse:demo-session";
 const ACCOUNTS_KEY = "algoverse:demo-accounts";
+const AUTH_CACHE_KEY = "algoverse:auth-cache";
 
 let firebasePromise = null;
+let authCacheListenerBound = false;
 
 function readJSON(key, fallback) {
   try {
@@ -20,6 +22,41 @@ function writeJSON(key, value) {
   } catch {
     /* storage can be unavailable in private windows */
   }
+}
+
+function saveAuthCache(user) {
+  if (!user || user.demo || isDemoMode()) return;
+  writeJSON(AUTH_CACHE_KEY, {
+    uid: user.uid,
+    email: user.email || "",
+    displayName: user.displayName || "Learner",
+    photoURL: user.photoURL || "",
+    createdAt: user.createdAt || null,
+    demo: false,
+    ts: Date.now(),
+  });
+}
+
+function clearAuthCache() {
+  try {
+    localStorage.removeItem(AUTH_CACHE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getCachedUser() {
+  if (isDemoMode()) return getDemoSession();
+  const cached = readJSON(AUTH_CACHE_KEY, null);
+  if (!cached || typeof cached.uid !== "string" || !cached.uid) return null;
+  return {
+    uid: cached.uid,
+    email: cached.email || "",
+    displayName: cached.displayName || (cached.email ? cached.email.split("@")[0] : "Learner"),
+    photoURL: cached.photoURL || "",
+    demo: false,
+    createdAt: cached.createdAt || null,
+  };
 }
 
 export function isDemo() {
@@ -40,6 +77,13 @@ export async function loadFirebase() {
         await authMod.setPersistence(auth, authMod.browserLocalPersistence);
       } catch {
         /* persistence unavailable; session auth still works */
+      }
+      if (!authCacheListenerBound) {
+        authCacheListenerBound = true;
+        authMod.onAuthStateChanged(auth, (rawUser) => {
+          if (rawUser) saveAuthCache(mapUser(rawUser));
+          else clearAuthCache();
+        });
       }
       return { app, auth, api: authMod };
     })().catch((error) => {
@@ -92,36 +136,57 @@ export async function getCurrentUser() {
   }
 }
 
-export async function waitForAuth(timeout = 9000) {
-  if (isDemoMode()) return getDemoSession();
-  try {
-    const { auth, api } = await loadFirebase();
-    if (auth.currentUser) return mapUser(auth.currentUser);
-    return await new Promise((resolve) => {
-      let settled = false;
-      let unsubscribe = () => {};
-      const finish = (user) => {
-        if (settled) return;
-        settled = true;
-        unsubscribe();
-        resolve(mapUser(user));
-      };
-      const timer = setTimeout(() => finish(auth.currentUser), timeout);
-      unsubscribe = api.onAuthStateChanged(
-        auth,
-        (user) => {
-          clearTimeout(timer);
-          finish(user);
-        },
-        () => {
-          clearTimeout(timer);
-          finish(null);
-        }
-      );
-    });
-  } catch {
-    return null;
+export async function verifyAuthStatus(timeout = 9000) {
+  if (isDemoMode()) {
+    const demoUser = getDemoSession();
+    return { status: demoUser ? "authenticated" : "signed-out", user: demoUser };
   }
+  let loaded;
+  try {
+    loaded = await loadFirebase();
+  } catch {
+    return { status: "unavailable", user: null };
+  }
+  const { auth, api } = loaded;
+  if (auth.currentUser) {
+    const mapped = mapUser(auth.currentUser);
+    saveAuthCache(mapped);
+    return { status: "authenticated", user: mapped };
+  }
+  return await new Promise((resolve) => {
+    let settled = false;
+    let unsubscribe = () => {};
+    const finish = (status, rawUser) => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      const mapped = mapUser(rawUser);
+      if (status === "authenticated" && mapped) saveAuthCache(mapped);
+      else if (status === "signed-out") clearAuthCache();
+      resolve({ status, user: mapped });
+    };
+    const timer = setTimeout(() => {
+      if (auth.currentUser) finish("authenticated", auth.currentUser);
+      else finish("unavailable", null);
+    }, timeout);
+    unsubscribe = api.onAuthStateChanged(
+      auth,
+      (user) => {
+        clearTimeout(timer);
+        if (user) finish("authenticated", user);
+        else finish("signed-out", null);
+      },
+      () => {
+        clearTimeout(timer);
+        finish("unavailable", null);
+      }
+    );
+  });
+}
+
+export async function waitForAuth(timeout = 9000) {
+  const result = await verifyAuthStatus(timeout);
+  return result.user;
 }
 
 export function subscribeAuth(callback) {
@@ -271,7 +336,9 @@ export async function signUp(email, password, displayName) {
     if (credential.user && name) {
       await api.updateProfile(credential.user, { displayName: name });
     }
-    return mapUser(credential.user);
+    const mapped = mapUser(credential.user);
+    saveAuthCache(mapped);
+    return mapped;
   } catch (error) {
     throw friendlyAuthError(error);
   }
@@ -284,7 +351,9 @@ export async function signIn(email, password) {
   try {
     const { auth, api } = await loadFirebase();
     const credential = await api.signInWithEmailAndPassword(auth, normalized, password);
-    return mapUser(credential.user);
+    const mapped = mapUser(credential.user);
+    saveAuthCache(mapped);
+    return mapped;
   } catch (error) {
     throw friendlyAuthError(error);
   }
@@ -300,7 +369,9 @@ export async function signInWithGoogle() {
     provider.setCustomParameters({ prompt: "select_account" });
     try {
       const credential = await api.signInWithPopup(auth, provider);
-      return { redirecting: false, user: mapUser(credential.user) };
+      const mapped = mapUser(credential.user);
+      saveAuthCache(mapped);
+      return { redirecting: false, user: mapped };
     } catch (error) {
       const code = error?.code || "";
       if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
@@ -320,7 +391,9 @@ export async function completeGoogleRedirect() {
     const { auth, api } = await loadFirebase();
     if (typeof api.getRedirectResult !== "function") return null;
     const result = await api.getRedirectResult(auth);
-    return result?.user ? mapUser(result.user) : null;
+    const mapped = result?.user ? mapUser(result.user) : null;
+    if (mapped) saveAuthCache(mapped);
+    return mapped;
   } catch (error) {
     const code = error?.code || "";
     if (code === "auth/no-auth-event" || code === "auth/null-user") return null;
@@ -329,6 +402,7 @@ export async function completeGoogleRedirect() {
 }
 
 export async function signOut() {
+  clearAuthCache();
   if (isDemoMode()) {
     try {
       localStorage.removeItem(SESSION_KEY);
@@ -379,5 +453,7 @@ export async function updateDisplayName(displayName) {
   const { auth, api } = await loadFirebase();
   if (!auth.currentUser) throw new Error("You are signed out.");
   await api.updateProfile(auth.currentUser, { displayName: name });
-  return mapUser(auth.currentUser);
+  const mapped = mapUser(auth.currentUser);
+  saveAuthCache(mapped);
+  return mapped;
 }

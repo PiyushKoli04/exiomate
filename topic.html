@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Lesson — EXIOMATE</title>
   <meta name="description"
-    content="Learn a data structures topic in EXIOMATE with short study cards, a live visualizer, and verified practice problems." />
+    content="Watch one short motion lesson, check the idea, then solve a matching coding problem in EXIOMATE." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#f7f7f8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,251 +15,98 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="EXIOMATE" />
   <meta property="og:title" content="Lesson — EXIOMATE" />
-  <meta property="og:description" content="Learn data structures and algorithms interactively in EXIOMATE." />
+  <meta property="og:description" content="Watch, check, then solve. One clear step at a time." />
   <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261208" />
-  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261208" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261208" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261208" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/app.js" />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="firebase/firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/visualizer.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/lesson-focus.css?v=20261210" />
+  <script src="assets/js/boot.js?v=20261210"></script>
 </head>
 
-<body class="lesson-view">
-  <div class="app-shell">
-    <div id="app-header"></div>
-    <main class="page-content lesson-page">
-      <div class="topic-page">
-        <nav class="breadcrumbs" id="topic-breadcrumbs" aria-label="Breadcrumb">
-          <a href="roadmap.html">Roadmap</a>
-          <span data-icon="chevron-right" data-size="11"></span>
-          <span>Lesson</span>
-        </nav>
+<body class="lesson-view lesson-focus">
+  <div class="focus-shell">
+    <header class="focus-bar">
+      <a class="focus-brand" href="roadmap.html" aria-label="EXIOMATE roadmap">
+        <img class="focus-brand-mark" src="assets/images/icon-192.png" alt="" width="34" height="34" />
+        <img class="focus-brand-word focus-brand-word-light" src="assets/images/wordmark-light.png" alt="EXIOMATE" />
+        <img class="focus-brand-word focus-brand-word-dark" src="assets/images/wordmark-dark.png" alt="EXIOMATE" />
+      </a>
+      <div class="focus-progress" id="focus-progress" role="status" aria-label="Lesson progress"></div>
+      <a class="focus-exit" id="focus-exit" href="roadmap.html">
+        <span class="focus-exit-icon" id="focus-exit-icon"></span>
+        <span class="focus-exit-label">Exit</span>
+      </a>
+    </header>
 
-        <header class="lesson-hero">
-          <div class="lesson-hero-main">
-            <div class="topic-meta-row">
-              <span class="topic-level-badge" id="topic-level-badge"><i>01</i><span>Level 1</span></span>
-              <span class="mode-badge-slot" id="topic-mode-badge"></span>
-              <span class="chip" id="topic-engine-chip"><span data-icon="play"
-                  data-size="11"></span><span>Visualizer</span></span>
-              <span class="chip" id="topic-minutes-chip"><span data-icon="clock" data-size="11"></span><span>18
-                  min</span></span>
-            </div>
-            <h1 id="topic-title">Lesson</h1>
-            <p class="topic-tagline" id="topic-tagline">Loading the lesson…</p>
-            <div class="topic-facts">
-              <span class="topic-fact"><span data-icon="roadmap" data-size="13"></span><span
-                  id="topic-level-name">Foundations</span></span>
-              <span class="topic-fact"><span data-icon="practice" data-size="13"></span><span id="topic-problem-count">2
-                  problems</span></span>
-              <span class="topic-fact"><span data-icon="eye" data-size="13"></span><span id="topic-demo-count">1
-                  interactive demo</span></span>
-            </div>
+    <main class="focus-main" id="focus-main">
+      <section class="focus-stage focus-watch-stage" data-stage="watch" id="watch-stage" aria-label="Watch the concept"></section>
+
+      <section class="focus-stage focus-check-stage" data-stage="check" hidden>
+        <div class="check-shell">
+          <header class="check-head">
+            <span class="check-kicker" id="check-kicker">Check</span>
+            <div class="check-track" aria-hidden="true"><i id="check-fill"></i></div>
+            <span class="check-count" id="check-count"></span>
+          </header>
+          <div class="check-card" id="check-card" aria-live="polite"></div>
+          <footer class="check-foot">
+            <button class="check-skip" type="button" id="check-skip">Skip to solve</button>
+            <button class="btn btn-primary check-continue" type="button" id="check-continue" hidden>Continue to solve</button>
+          </footer>
+        </div>
+      </section>
+
+      <section class="focus-stage focus-solve-stage" data-stage="solve" hidden>
+        <div class="approach-shell">
+          <div id="solve-approach-host"></div>
+          <div id="solve-fallback-shell" class="solve-fallback-shell" hidden>
+            <span class="solve-kicker">Solve</span>
+            <h1 class="solve-title" id="solve-title">Open the problem</h1>
+            <p class="solve-copy" id="solve-copy">The next screen has the statement, editor, and tests waiting.</p>
           </div>
-          <div class="lesson-hero-progress">
-            <div class="topic-progress-ring" id="topic-progress-ring" style="--progress:0">
-              <div class="topic-progress-ring-inner">
-                <b id="topic-progress-percent">0%</b>
-                <span>lesson</span>
-              </div>
-            </div>
-            <div class="lesson-hero-progress-copy">
-              <strong id="topic-step-count">0 of 6 steps</strong>
-              <span id="topic-progress-note">Start with the first card.</span>
-            </div>
+          <div class="approach-foot">
+            <div class="solve-meta" id="solve-meta"></div>
+            <a class="btn btn-primary solve-open" id="solve-open" href="practice.html">Start coding</a>
           </div>
-        </header>
+        </div>
+      </section>
 
-        <section class="mode-legend" id="mode-legend" aria-label="Lesson modes" hidden>
-          <span class="mode-legend-label">Lesson modes</span>
-          <div class="mode-legend-items" id="mode-legend-items"></div>
-        </section>
-
-        <nav class="lesson-stepper" id="lesson-stepper" aria-label="Lesson steps"></nav>
-
-        <section class="lesson-stage" id="lesson-stage" aria-live="polite">
-          <article class="mode-panel study-panel" data-stage="study" hidden>
-            <header class="lesson-panel-head">
-              <div>
-                <span class="mode-kicker" id="study-kicker">Study</span>
-                <h2 id="study-title">Read the idea</h2>
-              </div>
-              <span class="panel-step-count" id="study-step-count"></span>
-            </header>
-            <div class="study-layout">
-              <div class="study-paper">
-                <div class="study-illustration" id="study-illustration"></div>
-                <p class="study-lead" id="study-lead"></p>
-                <div class="study-body" id="study-body"></div>
-                <div class="study-extra" id="study-extra"></div>
-              </div>
-              <aside class="study-aside" aria-label="Topic reference">
-                <section class="lesson-note">
-                  <div class="lesson-note-head"><span data-icon="target" data-size="15"></span>
-                    <h3>Keep these</h3>
-                  </div>
-                  <ul class="key-points" id="topic-key-points"></ul>
-                </section>
-                <section class="lesson-note">
-                  <div class="lesson-note-head"><span data-icon="chart" data-size="15"></span>
-                    <h3>Complexity</h3>
-                  </div>
-                  <div class="complexity-table" id="topic-complexity"></div>
-                </section>
-              </aside>
-            </div>
-          </article>
-
-          <article class="mode-panel interact-panel" data-stage="interact" hidden>
-            <section class="demo-card" id="demo-card">
-              <div class="demo-head">
-                <div>
-                  <span class="eyebrow"><span data-icon="play" data-size="12"></span>Hands-on step</span>
-                  <h2 id="demo-title">Watch the idea run</h2>
-                  <p id="demo-note">Edit the code, run it, then follow the trace to the end.</p>
-                </div>
-                <div class="demo-head-actions">
-                  <div class="demo-tabs segmented" id="demo-tabs" role="tablist" aria-label="Demos"></div>
-                </div>
-              </div>
-              <p class="interact-complete-note" id="interact-complete-note">
-                <span data-icon="info" data-size="13"></span>
-                This step counts once you reach the end of a trace. Use the sticky <b>Try it</b> button to run the demo.
-              </p>
-              <div class="demo-layout interact-layout">
-                <div class="demo-editor-col">
-                  <div class="pane-head">
-                    <div class="pane-head-label">
-                      <span data-icon="code" data-size="14"></span>
-                      <span>Python</span>
-                      <code id="demo-file">demo.py</code>
-                    </div>
-                    <div class="pane-actions">
-                      <button class="btn btn-ghost btn-sm" type="button" id="demo-reset">
-                        <span data-icon="reset" data-size="12"></span> Reset
-                      </button>
-                      <button class="btn btn-primary btn-sm" type="button" id="demo-run">
-                        <span data-icon="play" data-size="12"></span> Run demo
-                      </button>
-                    </div>
-                  </div>
-                  <div class="cm-host" id="demo-editor"></div>
-                  <div class="demo-editor-foot">
-                    <span data-icon="info" data-size="12"></span>
-                    Python subset · real interpreter · no server
-                    <button class="btn-link" type="button" id="demo-copy">Copy</button>
-                  </div>
-                </div>
-                <div class="demo-viz-col">
-                  <div class="pane-head">
-                    <div class="pane-head-label">
-                      <span data-icon="eye" data-size="14"></span>
-                      <span>Visualizer</span>
-                    </div>
-                    <div class="pane-actions">
-                      <span class="chip" id="demo-runtime">Ready</span>
-                    </div>
-                  </div>
-                  <div class="viz-legend-strip" aria-label="Visualizer colour legend">
-                    <span><i class="viz-dot info"></i>Current</span>
-                    <span><i class="viz-dot warn"></i>Comparing</span>
-                    <span><i class="viz-dot orange"></i>Changed</span>
-                    <span><i class="viz-dot ok"></i>Done</span>
-                  </div>
-                  <div class="viz-stage" id="demo-viz" aria-live="polite"></div>
-                  <div id="demo-controls" class="viz-controls"></div>
-                  <div class="demo-output" id="demo-output">
-                    <div class="out-line out-muted">Press “Run demo” to generate a trace. You can edit the code first.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-          </article>
-
-          <article class="mode-panel practice-launch-panel" data-stage="practice" hidden>
-            <header class="lesson-panel-head">
-              <div>
-                <span class="mode-kicker practice">Practice</span>
-                <h2 id="practice-stage-title">Apply the pattern</h2>
-              </div>
-              <span class="panel-step-count" id="practice-stage-count"></span>
-            </header>
-            <div class="practice-launch-grid">
-              <div class="practice-launch-copy">
-                <p class="study-lead" id="practice-stage-summary"></p>
-                <div class="practice-stage-meta" id="practice-stage-meta"></div>
-                <div class="lesson-callout practice-callout">
-                  <span data-icon="target" data-size="17"></span>
-                  <p><strong>Pass every test to finish this step.</strong> The full workspace opens with the problem
-                    statement, editor, tests, hints, and visualizer in one view.</p>
-                </div>
-              </div>
-              <aside class="practice-stage-aside">
-                <section class="lesson-note">
-                  <div class="lesson-note-head"><span data-icon="list" data-size="15"></span>
-                    <h3>Your run sheet</h3>
-                  </div>
-                  <ol class="lesson-steps compact">
-                    <li>Skim the statement and examples.</li>
-                    <li>Write the smallest correct solution.</li>
-                    <li>Run and check every test.</li>
-                    <li>Next problem when the suite is green.</li>
-                  </ol>
-                </section>
-              </aside>
-            </div>
-          </article>
-
-          <article class="mode-panel done-panel" data-stage="done" hidden>
-            <div class="done-glyph"><span data-icon="check" data-size="28"></span></div>
-            <span class="eyebrow">Lesson complete</span>
-            <h2 id="done-title">You finished this topic.</h2>
-            <p id="done-copy">The next topic is ready when you are.</p>
-            <div class="done-summary" id="done-summary"></div>
-            <div class="done-next" id="done-next" hidden>
-              <span class="done-next-icon" data-icon="arrow-right" data-size="18"></span>
-              <div>
-                <strong id="done-next-title">Next lesson</strong>
-                <span id="done-next-caption">Keep the thread going.</span>
-              </div>
-              <a class="btn btn-soft btn-sm" id="done-next-link" href="roadmap.html">Open</a>
-            </div>
-          </article>
-        </section>
-
-        <p class="lesson-shortcuts">
-          <span data-icon="info" data-size="12"></span>
-          Use <kbd>Enter</kbd> for the main action and <kbd>Ctrl</kbd><kbd>Enter</kbd> to run code.
-        </p>
-      </div>
+      <section class="focus-stage focus-done-stage" data-stage="done" hidden>
+        <div class="done-shell">
+          <span class="done-mark" id="done-mark"></span>
+          <span class="done-kicker">Lesson complete</span>
+          <h1 class="done-title" id="done-title">You finished this topic.</h1>
+          <p class="done-copy" id="done-copy">Watch, check, solve. That is the full loop.</p>
+          <div class="done-stats" id="done-stats"></div>
+          <div class="done-actions">
+            <a class="btn btn-ghost" href="roadmap.html" id="done-roadmap">Back to roadmap</a>
+            <a class="btn btn-primary" href="roadmap.html" id="done-next">Next lesson</a>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
-  <nav class="lesson-bar" id="lesson-bar" aria-label="Lesson actions">
-    <div class="lesson-bar-inner">
-      <button class="btn btn-ghost btn-sm lesson-back" type="button" id="lesson-back">
-        <span data-icon="arrow-left" data-size="14"></span> Back
-      </button>
-      <div class="lesson-bar-context">
-        <span class="lesson-bar-badge" id="lesson-bar-badge"></span>
-        <div class="lesson-bar-copy">
-          <strong id="lesson-bar-title">Lesson</strong>
-          <span id="lesson-bar-caption">Step 1</span>
-        </div>
-      </div>
-      <div class="lesson-bar-actions">
-        <span class="lesson-kbd"><kbd>Enter</kbd></span>
-        <button class="btn btn-primary" type="button" id="lesson-primary">Next</button>
-      </div>
-    </div>
-  </nav>
-
-  <script type="module" src="assets/js/pages/topic.js?v=20261208"></script>
+  <script type="module" src="assets/js/pages/topic.js?v=20261210"></script>
 </body>
 
 </html>

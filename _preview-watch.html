@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/lesson-focus.css?v=20261210" />
+</head>
+
+<body class="lesson-view lesson-focus">
+  <div class="focus-shell">
+    <header class="focus-bar">
+      <a class="focus-brand" href="roadmap.html" aria-label="EXIOMATE roadmap">
+        <img class="focus-brand-mark" src="assets/images/icon-192.png" alt="" width="34" height="34" />
+      </a>
+      <div class="focus-progress" id="focus-progress"></div>
+      <a class="focus-exit" href="roadmap.html">
+        <span class="focus-exit-icon">X</span>
+        <span class="focus-exit-label">Exit</span>
+      </a>
+    </header>
+    <main class="focus-main">
+      <section class="focus-stage focus-watch-stage" id="host"></section>
+    </main>
+  </div>
+  <script type="module">
+    import { createWatchPlayer } from "./assets/js/watch-player.js";
+    import { lessonWatch } from "./data/lessons.js";
+    const host = document.getElementById("host");
+    createWatchPlayer({
+      container: host,
+      lesson: lessonWatch("foundations"),
+      topic: { level: 1, title: "Foundations" },
+      onComplete() {},
+      onContinue() {},
+      onSkip() {},
+    });
+    document.getElementById("focus-progress").innerHTML =
+      '<ol class="focus-steps"><li class="focus-step is-current"><button class="focus-step-btn" type="button"><span class="focus-step-dot">1</span><span class="focus-step-label">Watch</span></button></li><li class="focus-step is-open"><button class="focus-step-btn" type="button"><span class="focus-step-dot">2</span><span class="focus-step-label">Check</span></button></li><li class="focus-step is-open"><button class="focus-step-btn" type="button"><span class="focus-step-dot">3</span><span class="focus-step-label">Solve</span></button></li></ol><span class="focus-progress-text">0 of 3</span>';
+    setTimeout(() => {
+      const selectors = ["body", ".focus-shell", ".focus-bar", ".focus-progress", ".focus-main", ".focus-watch-stage", ".x-watch", ".x-watch-stage", ".x-watch-top", ".x-watch-kicker", ".x-watch-top-actions", ".x-watch-visual", ".x-watch-copy", ".x-watch-captions", ".x-watch-controls", ".x-watch-foot"];
+      const out = selectors.map((selector) => {
+        const el = document.querySelector(selector);
+        if (!el) return `${selector} => missing`;
+        const rect = el.getBoundingClientRect();
+        return `${selector} => ${rect.width.toFixed(1)} x ${rect.height.toFixed(1)} scroll ${el.scrollWidth}x${el.scrollHeight}`;
+      }).join("\n");
+      const pre = document.createElement("pre");
+      pre.id = "debug";
+      pre.textContent = out;
+      pre.style.position = "fixed";
+      pre.style.zIndex = "99999";
+      pre.style.background = "white";
+      pre.style.color = "black";
+      pre.style.fontSize = "11px";
+      pre.style.top = "0";
+      pre.style.left = "0";
+      pre.style.margin = "0";
+      document.body.append(pre);
+    }, 1500);
+  </script>
+</body>
+
+</html>

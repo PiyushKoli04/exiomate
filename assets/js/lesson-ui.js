@@ -7,7 +7,7 @@ export function modeBadge(mode, label = "", { compact = false } = {}) {
 }
 
 export function modeCountsMarkup(state, { compact = false } = {}) {
-  return ["study", "interact", "practice"]
+  return ["watch", "check", "practice"]
     .map((mode) => {
       const meta = MODE_META[mode];
       const count = state?.counts?.[mode] || { done: 0, total: 0 };
@@ -17,7 +17,7 @@ export function modeCountsMarkup(state, { compact = false } = {}) {
 }
 
 export function modeLegendMarkup() {
-  return ["study", "interact", "practice"]
+  return ["watch", "check", "practice"]
     .map((mode) => {
       const meta = MODE_META[mode];
       return `<div class="mode-legend-item mode-${meta.accent}">${icon(meta.icon, 15)}<div><strong>${escapeHTML(meta.label)}</strong><span>${escapeHTML(meta.blurb)}</span></div></div>`;

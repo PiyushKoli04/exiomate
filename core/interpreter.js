@@ -9,11 +9,18 @@
  */
 
 export class PyError extends Error {
-  constructor(message, line = 0, kind = "runtime") {
+  constructor(message, line = 0, kind = "runtime", pyType = null) {
     super(message);
     this.name = kind === "parse" ? "PythonSyntaxError" : "PythonRuntimeError";
     this.line = line;
     this.kind = kind;
+    this.pyType = pyType || PyError.inferType(message, kind);
+  }
+
+  static inferType(message, kind) {
+    if (kind === "parse") return "SyntaxError";
+    const match = /^([A-Za-z]+Error):/.exec(String(message || ""));
+    return match ? match[1] : "RuntimeError";
   }
 }
 
@@ -21,13 +28,14 @@ const KEYWORDS = new Set([
   "def", "return", "if", "elif", "else", "while", "for", "in", "and", "or",
   "not", "is", "None", "True", "False", "pass", "break", "continue", "import",
   "from", "as", "global", "nonlocal", "lambda", "class",
+  "try", "except", "finally", "raise", "yield",
 ]);
 
 const OPERATORS = [
   "**=", "//=", "<<=", ">>=", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=",
   "%=", "^=", "&=", "|=", "->", "**", "//", "<<", ">>", "+", "-", "*", "/",
   "%", "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ".", "^", "&",
-  "|", "~",
+  "|", "~", "@",
 ];
 
 const AUGMENTED = {
@@ -61,9 +69,12 @@ function normalizeNumber(text) {
 }
 
 function stripTripleQuoted(source) {
-  return source.replace(/("""|''')([\s\S]*?)\1/g, (match) => {
+  return source.replace(/([fFrR]{0,2})("""|''')([\s\S]*?)\2/g, (match, prefix, delim, inner) => {
     const newlines = (match.match(/\n/g) || []).length;
-    return '""' + "\n".repeat(newlines);
+    const lower = (prefix || "").toLowerCase();
+    const cleanPrefix = lower.includes("f") ? "f" : "";
+    const text = lower.includes("r") ? inner.replace(/\\/g, "\\\\") : inner;
+    return cleanPrefix + JSON.stringify(text) + "\n".repeat(newlines);
   });
 }
 
@@ -355,17 +366,35 @@ class Parser {
   }
 
   parseStatement() {
+    if (this.at("@")) {
+      const decorators = [];
+      while (this.eat("@")) {
+        decorators.push(this.parseExpression());
+        this.skipNewlines();
+      }
+      const target = this.parseStatement();
+      target.decorators = decorators;
+      return target;
+    }
     const token = this.peek();
     if (token.type === "NAME") {
       switch (token.value) {
         case "def":
           return this.parseFunctionDef();
+        case "class":
+          return this.parseClassDef();
         case "if":
           return this.parseIf();
         case "while":
           return this.parseWhile();
         case "for":
           return this.parseFor();
+        case "try":
+          return this.parseTry();
+        case "raise":
+          return this.parseRaise();
+        case "yield":
+          return this.parseYield();
         case "return":
           return this.parseReturn();
         case "pass": {
@@ -389,8 +418,6 @@ class Parser {
           while (!this.atType("NEWLINE") && !this.atType("EOF")) this.next();
           return { type: "Pass", line: token.line };
         }
-        case "class":
-          throw new PyError("Classes are not supported in the EXIOMATE Python subset yet. Use functions and built-in containers.", token.line, "parse");
         default:
           break;
       }
@@ -419,7 +446,7 @@ class Parser {
       }
       return body;
     }
-    const body = [this.parseSimpleStatement()];
+    const body = [this.parseStatement()];
     return body;
   }
 
@@ -428,14 +455,24 @@ class Parser {
     const name = this.expectName();
     this.expect("(");
     const params = [];
+    let seenVarargs = false;
     if (!this.at(")")) {
       while (true) {
         const paramToken = this.peek();
+        let kind = "normal";
+        if (this.eat("**")) {
+          kind = "kwargs";
+        } else if (this.eat("*")) {
+          kind = "varargs";
+          seenVarargs = true;
+        } else if (seenVarargs) {
+          kind = "kwonly";
+        }
         const paramName = this.expectName();
         let defaultValue = null;
         if (this.eat(":")) this.skipTypeUntil([",", ")"]);
-        if (this.eat("=")) defaultValue = this.parseExpression();
-        params.push({ name: paramName, default: defaultValue, line: paramToken.line });
+        if ((kind === "normal" || kind === "kwonly") && this.eat("=")) defaultValue = this.parseExpression();
+        params.push({ name: paramName, default: defaultValue, kind, line: paramToken.line });
         if (!this.eat(",")) break;
         if (this.at(")")) break;
       }
@@ -447,6 +484,70 @@ class Parser {
     }
     const body = this.parseSuite();
     return { type: "FunctionDef", name, params, body, line };
+  }
+
+  parseClassDef() {
+    const line = this.next().line;
+    const name = this.expectName();
+    let base = null;
+    if (this.eat("(")) {
+      if (!this.at(")")) {
+        base = this.parseExpression();
+        while (this.eat(",")) {
+          if (this.at(")")) break;
+          this.parseExpression();
+        }
+      }
+      this.expect(")");
+    }
+    const body = this.parseSuite();
+    return { type: "ClassDef", name, base, body, line };
+  }
+
+  parseTry() {
+    const line = this.next().line;
+    const body = this.parseSuite();
+    const handlers = [];
+    while (this.at("except")) {
+      const hLine = this.next().line;
+      let excType = null;
+      let asName = null;
+      if (!this.at(":")) {
+        excType = this.expectName();
+        if (this.eat("as")) asName = this.expectName();
+      }
+      const handlerBody = this.parseSuite();
+      handlers.push({ excType, asName, body: handlerBody, line: hLine });
+    }
+    let orelse = [];
+    if (this.at("else")) {
+      this.next();
+      orelse = this.parseSuite();
+    }
+    let finalbody = [];
+    if (this.at("finally")) {
+      this.next();
+      finalbody = this.parseSuite();
+    }
+    return { type: "Try", body, handlers, orelse, finalbody, line };
+  }
+
+  parseRaise() {
+    const line = this.next().line;
+    if (this.atType("NEWLINE") || this.atType("EOF") || this.atType("DEDENT")) {
+      return { type: "Raise", value: null, line };
+    }
+    const value = this.parseExpression();
+    return { type: "Raise", value, line };
+  }
+
+  parseYield() {
+    const line = this.next().line;
+    if (this.atType("NEWLINE") || this.atType("EOF") || this.atType("DEDENT")) {
+      return { type: "Yield", value: null, line };
+    }
+    const value = this.parseTupleExpression();
+    return { type: "Yield", value, line };
   }
 
   skipTypeUntil(stopValues) {
@@ -716,7 +817,8 @@ class Parser {
     const comparisons = [];
     while (true) {
       let op = null;
-      if (["==", "!=", "<", "<=", ">", ">="].includes(this.peek().value)) {
+      const cur = this.peek();
+      if (cur.type === "OP" && ["==", "!=", "<", "<=", ">", ">="].includes(cur.value)) {
         op = this.next().value;
       } else if (this.at("in")) {
         this.next();
@@ -729,7 +831,7 @@ class Parser {
         } else {
           op = "is";
         }
-      } else if (this.at("not") && this.peek(1).value === "in") {
+      } else if (this.at("not") && this.peek(1).type === "NAME" && this.peek(1).value === "in") {
         this.next();
         this.next();
         op = "not in";
@@ -794,7 +896,7 @@ class Parser {
 
   parseMul() {
     let left = this.parseUnary();
-    while (["*", "/", "//", "%"].includes(this.peek().value)) {
+    while (this.peek().type === "OP" && ["*", "/", "//", "%"].includes(this.peek().value)) {
       const op = this.next().value;
       const right = this.parseUnary();
       left = { type: "BinOp", op, left, right, line: left.line };
@@ -803,7 +905,8 @@ class Parser {
   }
 
   parseUnary() {
-    if (["+", "-", "~"].includes(this.peek().value)) {
+    const tok = this.peek();
+    if (tok.type === "OP" && ["+", "-", "~"].includes(tok.value)) {
       const token = this.next();
       return { type: "UnaryOp", op: token.value, expression: this.parseUnary(), line: token.line };
     }
@@ -827,6 +930,7 @@ class Parser {
         const line = this.next().line;
         const args = [];
         const kwargs = [];
+        let closedByComp = false;
         while (!this.at(")")) {
           if (this.peek().type === "NAME" && this.peek(1).value === "=") {
             const name = this.next().value;
@@ -834,11 +938,17 @@ class Parser {
             const argValue = this.parseExpression();
             kwargs.push({ name, value: argValue });
           } else {
-            args.push(this.parseExpression());
+            const argValue = this.parseExpression();
+            if (args.length === 0 && kwargs.length === 0 && this.at("for")) {
+              args.push(this.parseComprehension("GenExp", { element: argValue }, line, ")"));
+              closedByComp = true;
+              break;
+            }
+            args.push(argValue);
           }
           if (!this.eat(",")) break;
         }
-        this.expect(")");
+        if (!closedByComp) this.expect(")");
         value = { type: "Call", callee: value, args, kwargs, line };
       } else if (this.at("[")) {
         const line = this.next().line;
@@ -902,11 +1012,22 @@ class Parser {
       return { type: "Name", name: token.value, line: token.line };
     }
     if (this.eat("(")) {
-      const line = this.peek().line;
+      const line = token.line;
       if (this.eat(")")) return { type: "Tuple", elements: [], line };
-      const inner = this.parseTupleExpression();
+      const first = this.parseExpression();
+      if (this.at("for")) return this.parseComprehension("GenExp", { element: first }, line, ")");
+      if (!this.at(",")) {
+        this.expect(")");
+        return first;
+      }
+      const elements = [first];
+      while (this.eat(",")) {
+        const peeked = this.peek();
+        if (peeked.value === ")") break;
+        elements.push(this.parseExpression());
+      }
       this.expect(")");
-      return inner;
+      return { type: "Tuple", elements, line };
     }
     if (this.eat("[")) {
       const line = token.line;
@@ -1192,11 +1313,74 @@ class PyBuiltin {
 }
 
 class PyBoundMethod {
-  constructor(receiver, name, receiverNode) {
+  constructor(receiver, name, receiverNode, fn = null, boundFirst = null) {
     this.receiver = receiver;
     this.name = name;
     this.receiverNode = receiverNode;
+    this.fn = fn;
+    this.boundFirst = boundFirst;
   }
+}
+
+class PyClass {
+  constructor(name, base, classScope, methods = new Map(), attrs = new Map(), line = 0) {
+    this.name = name;
+    this.base = base;
+    this.classScope = classScope;
+    this.methods = methods;
+    this.attrs = attrs;
+    this.line = line;
+  }
+
+  lookupMethod(name) {
+    if (this.methods.has(name)) return this.methods.get(name);
+    return this.base ? this.base.lookupMethod(name) : null;
+  }
+
+  lookupAttr(name) {
+    if (this.attrs.has(name)) return { found: true, value: this.attrs.get(name) };
+    return this.base ? this.base.lookupAttr(name) : { found: false, value: undefined };
+  }
+}
+
+class PyInstance {
+  constructor(pyClass) {
+    this.pyClass = pyClass;
+    this.attrs = new Map();
+  }
+}
+
+class PyIterator {
+  constructor(items = []) {
+    this.items = items;
+    this.index = 0;
+  }
+}
+
+class PyType {
+  constructor(name, target = null) {
+    this.name = name;
+    this.target = target;
+  }
+}
+
+class PyExceptionValue {
+  constructor(pyType = "Exception", message = "") {
+    this.pyType = pyType;
+    this.message = message;
+  }
+}
+
+function astContainsYield(nodes) {
+  if (!Array.isArray(nodes)) return false;
+  for (const node of nodes) {
+    if (!node || typeof node !== "object") continue;
+    if (node.type === "Yield") return true;
+    if (node.type === "FunctionDef" || node.type === "ClassDef") continue;
+    if (astContainsYield(node.body) || astContainsYield(node.orelse) || astContainsYield(node.finalbody)) return true;
+    if (Array.isArray(node.handlers) && node.handlers.some((h) => astContainsYield(h.body))) return true;
+  }
+  return false;
 }
 
 class PyModule {
@@ -1320,6 +1504,10 @@ function typeName(value) {
   if (value instanceof PyDeque) return "deque";
   if (value instanceof PyRange) return "range";
   if (value instanceof PyFunction || value instanceof PyLambda) return "function";
+  if (value instanceof PyClass || value instanceof PyType) return "type";
+  if (value instanceof PyInstance) return value.pyClass.name;
+  if (value instanceof PyIterator) return "iterator";
+  if (value instanceof PyExceptionValue) return value.pyType;
   if (value instanceof PyBuiltin) return "builtin";
   if (value instanceof PyModule) return "module";
   return "object";
@@ -1328,6 +1516,9 @@ function typeName(value) {
 function pyEquals(a, b) {
   if (a === b) return true;
   if (a === null || b === null) return false;
+  if ((a instanceof PyType || a instanceof PyBuiltin || a instanceof PyClass) && (b instanceof PyType || b instanceof PyBuiltin || b instanceof PyClass)) {
+    return a.name && b.name && a.name === b.name;
+  }
   if (typeof a === "number" && typeof b === "number") return a === b;
   if (typeof a !== typeof b) {
     if (typeof a === "number" && typeof b === "boolean") return a === (b ? 1 : 0);
@@ -1402,6 +1593,15 @@ function toPlain(value, options = {}) {
     return out;
   }
   if (value instanceof PySet) return Array.from(value.set.values()).map((item) => toPlain(item, options));
+  if (value instanceof PyIterator) return toPlain(value.items.slice(value.index), options);
+  if (value instanceof PyClass) return `<class '${value.name}'>`;
+  if (value instanceof PyType) return `<class '${value.name}'>`;
+  if (value instanceof PyExceptionValue) return value.message;
+  if (value instanceof PyInstance) {
+    const entries = {};
+    for (const [k, v] of value.attrs.entries()) entries[k] = toPlain(v, options);
+    return { __class__: value.pyClass.name, ...entries };
+  }
   if (value instanceof PyFunction) return `<function ${value.name}>`;
   if (value instanceof PyLambda) return "<function <lambda>>";
   if (value instanceof PyBuiltin) return `<builtin ${value.name}>`;
@@ -1415,7 +1615,7 @@ function fromPlain(value) {
   if (Array.isArray(value)) return value.map(fromPlain);
   if (typeof value === "object") {
     const dict = new PyDict();
-    for (const [key, val] of Object.entries(value)) dict.map.set(String(key), fromPlain(val));
+    for (const [key, val] of Object.entries(value)) dict.map.set(hashKey(String(key)), fromPlain(val));
     return dict;
   }
   return value;
@@ -1443,6 +1643,9 @@ export class Interpreter {
     this.currentLine = 1;
     this.globalScope = null;
     this.recorderDisabled = !this.collectEvents;
+    this.yieldStack = [];
+    this.activeException = null;
+    this.rngSeed = 42;
     this.builtins = this.createBuiltins();
   }
 
@@ -1507,6 +1710,13 @@ export class Interpreter {
         for (const param of node.params) {
           if (param.default) fn.defaults[param.name] = this.eval(param.default, scope);
         }
+        if (Array.isArray(node.decorators)) {
+          for (const dec of node.decorators) {
+            const decName = nameFromNode(dec);
+            if (decName === "staticmethod") fn.isStatic = true;
+            if (decName === "classmethod") fn.isClassMethod = true;
+          }
+        }
         scope.set(node.name, fn);
         this.emit("VARIABLE_UPDATE", {
           name: node.name,
@@ -1514,6 +1724,99 @@ export class Interpreter {
           valueType: "function",
           scope: scope.name,
         });
+        return;
+      }
+      case "ClassDef": {
+        const base = node.base ? this.eval(node.base, scope) : null;
+        if (base !== null && !(base instanceof PyClass)) {
+          throw new PyError(`TypeError: base class must be a class, not ${typeName(base)}`, node.line);
+        }
+        const methods = new Map();
+        const attrs = new Map();
+        const classScope = new Scope(scope, node.name);
+        const cls = new PyClass(node.name, base, classScope, methods, attrs, node.line);
+        classScope.set(node.name, cls);
+        this.execBlock(node.body, classScope);
+        for (const [k, v] of classScope.vars.entries()) {
+          if (v instanceof PyFunction) methods.set(k, v);
+          else attrs.set(k, v);
+        }
+        scope.set(node.name, cls);
+        this.emit("VARIABLE_UPDATE", {
+          name: node.name,
+          value: `<class '${node.name}'>`,
+          valueType: "type",
+          scope: scope.name,
+        });
+        return;
+      }
+      case "Try": {
+        const prevException = this.activeException;
+        let succeeded = false;
+        try {
+          this.execBlock(node.body, scope);
+          succeeded = true;
+          if (node.orelse?.length) {
+            this.execBlock(node.orelse, scope);
+          }
+        } catch (error) {
+          if (error instanceof ReturnSignal || error instanceof BreakSignal || error instanceof ContinueSignal) {
+            throw error;
+          }
+          if (succeeded) {
+            throw error;
+          }
+          this.activeException = error;
+          const errType = error instanceof PyError ? error.pyType : "RuntimeError";
+          let matched = false;
+          for (const handler of node.handlers) {
+            const matches = !handler.excType || handler.excType === "Exception" || handler.excType === errType;
+            if (matches) {
+              if (handler.asName) {
+                const msg = error.excMessage !== undefined ? error.excMessage : (error.message || String(error));
+                scope.set(handler.asName, new PyExceptionValue(errType, msg));
+              }
+              this.execBlock(handler.body, scope);
+              matched = true;
+              break;
+            }
+          }
+          if (!matched) throw error;
+        } finally {
+          this.activeException = prevException;
+          if (node.finalbody?.length) {
+            this.execBlock(node.finalbody, scope);
+          }
+        }
+        return;
+      }
+      case "Raise": {
+        if (!node.value) {
+          if (this.activeException) throw this.activeException;
+          throw new PyError("RuntimeError: No active exception to reraise", node.line);
+        }
+        const val = this.eval(node.value, scope);
+        if (val instanceof PyExceptionValue) {
+          const err = new PyError(`${val.pyType}: ${val.message}`, node.line, "runtime", val.pyType);
+          err.excMessage = val.message;
+          throw err;
+        }
+        if (val instanceof PyClass) {
+          const err = new PyError(`${val.name}`, node.line, "runtime", val.name);
+          err.excMessage = "";
+          throw err;
+        }
+        throw new PyError(String(val), node.line, "runtime", "RuntimeError");
+      }
+      case "Yield": {
+        if (!this.yieldStack.length) {
+          throw new PyError("SyntaxError: 'yield' outside function", node.line, "parse");
+        }
+        const currentBuffer = this.yieldStack[this.yieldStack.length - 1];
+        if (currentBuffer.length >= 5000) {
+          throw new PyError("Generator output limit reached", node.line);
+        }
+        currentBuffer.push(node.value ? this.eval(node.value, scope) : null);
         return;
       }
       case "Assign":
@@ -1587,6 +1890,9 @@ export class Interpreter {
     const modules = {
       heapq: this.makeHeapqModule(),
       collections: this.makeCollectionsModule(),
+      math: this.makeMathModule(),
+      json: this.makeJsonModule(),
+      random: this.makeRandomModule(),
     };
     if (node.from) {
       const mod = modules[node.module];
@@ -1671,6 +1977,14 @@ export class Interpreter {
       this.writeSubscript(target, container, indexValue, next, scope, node.line);
       return;
     }
+    if (target.type === "Attribute") {
+      const container = this.eval(target.object, scope);
+      const old = this.readObjectAttr(container, target.attr, target.line);
+      const rhs = this.eval(node.value, scope);
+      const next = this.binaryOp(node.op, old, rhs, node.line);
+      this.writeObjectAttr(container, target.attr, next, target.line);
+      return;
+    }
     throw new PyError("Unsupported augmented assignment target", node.line);
   }
 
@@ -1693,7 +2007,37 @@ export class Interpreter {
       this.writeSubscript(target, container, indexValue, value, scope, line);
       return;
     }
+    if (target.type === "Attribute") {
+      const container = this.eval(target.object, scope);
+      this.writeObjectAttr(container, target.attr, value, line);
+      return;
+    }
     throw new PyError("Unsupported assignment target", line);
+  }
+
+  readObjectAttr(container, attr, line) {
+    if (container instanceof PyInstance) {
+      if (container.attrs.has(attr)) return container.attrs.get(attr);
+      const clsAttr = container.pyClass.lookupAttr(attr);
+      if (clsAttr.found) return clsAttr.value;
+    }
+    if (container instanceof PyClass) {
+      const clsAttr = container.lookupAttr(attr);
+      if (clsAttr.found) return clsAttr.value;
+    }
+    throw new PyError(`AttributeError: '${typeName(container)}' object has no attribute '${attr}'`, line);
+  }
+
+  writeObjectAttr(container, attr, value, line) {
+    if (container instanceof PyInstance) {
+      container.attrs.set(attr, value);
+      return;
+    }
+    if (container instanceof PyClass) {
+      container.attrs.set(attr, value);
+      return;
+    }
+    throw new PyError(`AttributeError: '${typeName(container)}' object has no writable attribute '${attr}'`, line);
   }
 
   setVariable(name, value, scope, line, options = {}) {
@@ -1832,6 +2176,11 @@ export class Interpreter {
         this.evalComprehension(node, scope, (inner) => out.set.add(this.eval(node.element, inner)));
         return out;
       }
+      case "GenExp": {
+        const out = [];
+        this.evalComprehension(node, scope, (inner) => out.push(this.eval(node.element, inner)));
+        return new PyIterator(out);
+      }
       case "DictComp": {
         const out = new PyDict();
         this.evalComprehension(node, scope, (inner) => {
@@ -1875,6 +2224,33 @@ export class Interpreter {
             throw new PyError(`Module '${receiver.name}' has no attribute '${node.attr}'`, node.line);
           }
           return receiver.members[node.attr];
+        }
+        if (receiver instanceof PyType) {
+          if (node.attr === "__name__") return receiver.name;
+          throw new PyError(`AttributeError: 'type' object has no attribute '${node.attr}'`, node.line);
+        }
+        if (receiver instanceof PyClass) {
+          if (node.attr === "__name__") return receiver.name;
+          const clsAttr = receiver.lookupAttr(node.attr);
+          if (clsAttr.found) return clsAttr.value;
+          const fn = receiver.lookupMethod(node.attr);
+          if (fn) {
+            if (fn.isClassMethod) return new PyBoundMethod(receiver, node.attr, node.object, fn, receiver);
+            return fn;
+          }
+          throw new PyError(`AttributeError: type object '${receiver.name}' has no attribute '${node.attr}'`, node.line);
+        }
+        if (receiver instanceof PyInstance) {
+          if (receiver.attrs.has(node.attr)) return receiver.attrs.get(node.attr);
+          const fn = receiver.pyClass.lookupMethod(node.attr);
+          if (fn) {
+            if (fn.isStatic) return fn;
+            if (fn.isClassMethod) return new PyBoundMethod(receiver, node.attr, node.object, fn, receiver.pyClass);
+            return new PyBoundMethod(receiver, node.attr, node.object, fn, receiver);
+          }
+          const clsAttr = receiver.pyClass.lookupAttr(node.attr);
+          if (clsAttr.found) return clsAttr.value;
+          throw new PyError(`AttributeError: '${receiver.pyClass.name}' object has no attribute '${node.attr}'`, node.line);
         }
         return new PyBoundMethod(receiver, node.attr, node.object);
       }
@@ -2127,6 +2503,15 @@ export class Interpreter {
     if (typeValue instanceof PyTuple) {
       return typeValue.items.some((item) => this.isInstance(value, item, line));
     }
+    if (typeValue instanceof PyClass) {
+      if (!(value instanceof PyInstance)) return false;
+      let cursor = value.pyClass;
+      while (cursor) {
+        if (cursor === typeValue) return true;
+        cursor = cursor.base;
+      }
+      return false;
+    }
     if (!(typeValue instanceof PyBuiltin) || !["int", "float", "str", "bool", "list", "tuple", "dict", "set", "deque", "range"].includes(typeValue.name)) {
       throw new PyError("isinstance() arg 2 must be a type or tuple of types", line);
     }
@@ -2332,6 +2717,27 @@ export class Interpreter {
   }
 
   binaryOp(op, left, right, line) {
+    if (left instanceof PySet && right instanceof PySet) {
+      const out = new PySet();
+      if (op === "|") {
+        for (const v of left.set) out.set.add(v);
+        for (const v of right.set) out.set.add(v);
+        return out;
+      }
+      if (op === "&") {
+        for (const v of left.set) if (right.set.has(v)) out.set.add(v);
+        return out;
+      }
+      if (op === "-") {
+        for (const v of left.set) if (!right.set.has(v)) out.set.add(v);
+        return out;
+      }
+      if (op === "^") {
+        for (const v of left.set) if (!right.set.has(v)) out.set.add(v);
+        for (const v of right.set) if (!left.set.has(v)) out.set.add(v);
+        return out;
+      }
+    }
     const arithmetic = () => {
       if (op === "+") {
         if (typeof left === "number" && typeof right === "number") return left + right;
@@ -2416,8 +2822,13 @@ export class Interpreter {
     if (value instanceof PyTuple) return value.items.slice();
     if (value instanceof PySet) return Array.from(value.set.values());
     if (value instanceof PyDeque) return value.items.slice();
-    if (value instanceof PyDict) return Array.from(value.map.keys());
+    if (value instanceof PyDict) return Array.from(value.map.keys()).map(decodeHashKey);
     if (value instanceof PyRange) return value.toArray();
+    if (value instanceof PyIterator) {
+      const rest = value.items.slice(value.index);
+      value.index = value.items.length;
+      return rest;
+    }
     throw new PyError(`'${typeName(value)}' object is not iterable`, line);
   }
 
@@ -2430,18 +2841,30 @@ export class Interpreter {
       return callee.fn(this, args, kwargs, { line: node.line, argNodes: node.args, node });
     }
     if (callee instanceof PyFunction) {
-      return this.callUserFunction(callee, args, node.line);
+      return this.callUserFunction(callee, args, node.line, kwargs);
     }
     if (callee instanceof PyLambda) {
       return this.callLambda(callee, args, node.line);
     }
+    if (callee instanceof PyClass) {
+      const instance = new PyInstance(callee);
+      const initFn = callee.lookupMethod("__init__");
+      if (initFn instanceof PyFunction) {
+        this.callUserFunction(initFn, [instance, ...args], node.line, kwargs);
+      }
+      return instance;
+    }
     if (callee instanceof PyBoundMethod) {
+      if (callee.fn instanceof PyFunction) {
+        const firstArg = callee.boundFirst !== null ? callee.boundFirst : callee.receiver;
+        return this.callUserFunction(callee.fn, [firstArg, ...args], node.line, kwargs);
+      }
       return this.callMethod(callee, args, kwargs, node.line);
     }
     throw new PyError(`'${typeName(callee)}' object is not callable`, node.line);
   }
 
-  callUserFunction(fn, args, line) {
+  callUserFunction(fn, args, line, kwargs = {}) {
     this.depth += 1;
     if (this.depth > 240) {
       this.depth -= 1;
@@ -2454,10 +2877,23 @@ export class Interpreter {
       depth: this.depth,
     }, line);
 
-    for (let i = 0; i < fn.params.length; i += 1) {
-      const param = fn.params[i];
+    const normalParams = fn.params.filter((p) => !p.kind || p.kind === "normal");
+    const kwonlyParams = fn.params.filter((p) => p.kind === "kwonly");
+    const varargParam = fn.params.find((p) => p.kind === "varargs") || null;
+    const kwargParam = fn.params.find((p) => p.kind === "kwargs") || null;
+    const remainingKw = { ...kwargs };
+
+    for (let i = 0; i < normalParams.length; i += 1) {
+      const param = normalParams[i];
       if (i < args.length) {
+        if (Object.prototype.hasOwnProperty.call(remainingKw, param.name)) {
+          this.depth -= 1;
+          throw new PyError(`TypeError: ${fn.name}() got multiple values for argument '${param.name}'`, line);
+        }
         callScope.set(param.name, args[i]);
+      } else if (Object.prototype.hasOwnProperty.call(remainingKw, param.name)) {
+        callScope.set(param.name, remainingKw[param.name]);
+        delete remainingKw[param.name];
       } else if (Object.prototype.hasOwnProperty.call(fn.defaults, param.name)) {
         callScope.set(param.name, fn.defaults[param.name]);
       } else {
@@ -2478,9 +2914,63 @@ export class Interpreter {
         }
       }
     }
-    if (args.length > fn.params.length) {
+
+    for (const param of kwonlyParams) {
+      if (Object.prototype.hasOwnProperty.call(remainingKw, param.name)) {
+        callScope.set(param.name, remainingKw[param.name]);
+        delete remainingKw[param.name];
+      } else if (Object.prototype.hasOwnProperty.call(fn.defaults, param.name)) {
+        callScope.set(param.name, fn.defaults[param.name]);
+      } else {
+        this.depth -= 1;
+        throw new PyError(`TypeError: ${fn.name}() missing required keyword-only argument '${param.name}'`, line);
+      }
+    }
+
+    if (args.length > normalParams.length) {
+      if (varargParam) {
+        const rest = new PyTuple(args.slice(normalParams.length));
+        callScope.set(varargParam.name, rest);
+      } else {
+        this.depth -= 1;
+        throw new PyError(`TypeError: ${fn.name}() takes ${normalParams.length} arguments but ${args.length} were given`, line);
+      }
+    } else if (varargParam) {
+      callScope.set(varargParam.name, new PyTuple([]));
+    }
+
+    const extraKeys = Object.keys(remainingKw);
+    if (kwargParam) {
+      const kwDict = new PyDict();
+      for (const k of extraKeys) kwDict.map.set(hashKey(k), remainingKw[k]);
+      callScope.set(kwargParam.name, kwDict);
+    } else if (extraKeys.length > 0) {
       this.depth -= 1;
-      throw new PyError(`TypeError: ${fn.name}() takes ${fn.params.length} arguments but ${args.length} were given`, line);
+      throw new PyError(`TypeError: ${fn.name}() got an unexpected keyword argument '${extraKeys[0]}'`, line);
+    }
+
+    if (astContainsYield(fn.body)) {
+      const collected = [];
+      this.yieldStack.push(collected);
+      try {
+        this.execBlock(fn.body, callScope);
+      } catch (error) {
+        if (!(error instanceof ReturnSignal)) {
+          this.yieldStack.pop();
+          this.depth -= 1;
+          throw error;
+        }
+      } finally {
+        if (this.yieldStack[this.yieldStack.length - 1] === collected) this.yieldStack.pop();
+      }
+      const gen = new PyIterator(collected);
+      this.emit("FUNCTION_RETURN", {
+        name: fn.name,
+        value: toPlain(gen, { maxArray: 16 }),
+        depth: this.depth,
+      }, this.currentLine);
+      this.depth -= 1;
+      return gen;
     }
 
     let result = null;
@@ -2550,6 +3040,21 @@ export class Interpreter {
     }
     if (receiver instanceof PyDeque) {
       return this.dequeMethod(receiver, receiverName, name, args, kwargs, line);
+    }
+    if (receiver instanceof PyIterator) {
+      if (name === "__next__") {
+        if (receiver.index >= receiver.items.length) throw new PyError("StopIteration: iterator exhausted", line);
+        return receiver.items[receiver.index++];
+      }
+      if (name === "__iter__") return receiver;
+    }
+    if (receiver instanceof PyTuple) {
+      if (name === "count") return receiver.items.filter((item) => pyEquals(item, args[0])).length;
+      if (name === "index") {
+        const idx = receiver.items.findIndex((item) => pyEquals(item, args[0]));
+        if (idx === -1) throw new PyError("ValueError: tuple.index(x): x not in tuple", line);
+        return idx;
+      }
     }
     throw new PyError(`'${typeName(receiver)}' object has no attribute '${name}'`, line);
   }
@@ -2698,6 +3203,10 @@ export class Interpreter {
         return value.toLowerCase();
       case "upper":
         return value.toUpperCase();
+      case "swapcase":
+        return Array.from(value)
+          .map((ch) => (ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase()))
+          .join("");
       case "strip":
         return args.length ? value.replace(new RegExp(`^[${escapeRegExp(args[0])}]+|[${escapeRegExp(args[0])}]+$`, "g"), "") : value.trim();
       case "lstrip":
@@ -2716,6 +3225,11 @@ export class Interpreter {
         return value.split(args[0]).join(args[1]);
       case "find":
         return value.indexOf(args[0]);
+      case "index": {
+        const idx = value.indexOf(args[0], args[1] || 0);
+        if (idx === -1) throw new PyError("ValueError: substring not found", line);
+        return idx;
+      }
       case "count":
         return value.split(args[0]).length - 1;
       case "isdigit":
@@ -2816,6 +3330,19 @@ export class Interpreter {
         if (receiverName) this.emit("MAP_SET", { name: receiverName, entries: this.dictEntries(dict) }, line);
         return null;
       }
+      case "clear": {
+        dict.map.clear();
+        if (receiverName) this.emit("MAP_SET", { name: receiverName, entries: [] }, line);
+        return null;
+      }
+      case "popitem": {
+        const entries = Array.from(dict.map.entries());
+        if (!entries.length) throw new PyError("KeyError: 'popitem(): dictionary is empty'", line);
+        const [lastKey, lastVal] = entries[entries.length - 1];
+        dict.map.delete(lastKey);
+        if (receiverName) this.emit("MAP_SET", { name: receiverName, entries: this.dictEntries(dict) }, line);
+        return new PyTuple([this.unhashKey(lastKey), lastVal]);
+      }
       default:
         throw new PyError(`'dict' object has no attribute '${name}'`, line);
     }
@@ -2841,6 +3368,51 @@ export class Interpreter {
         set.set.delete(args[0]);
         if (receiverName) this.emit("SET_UPDATE", { name: receiverName, entries: Array.from(set.set.values()) }, line);
         return null;
+      case "update": {
+        const items = this.iterableToArray(args[0], line);
+        for (const item of items) set.set.add(item);
+        if (receiverName) this.emit("SET_UPDATE", { name: receiverName, entries: Array.from(set.set.values()) }, line);
+        return null;
+      }
+      case "clear": {
+        set.set.clear();
+        if (receiverName) this.emit("SET_UPDATE", { name: receiverName, entries: [] }, line);
+        return null;
+      }
+      case "union": {
+        const out = new PySet();
+        for (const v of set.set.values()) out.set.add(v);
+        for (const arg of args) {
+          for (const v of this.iterableToArray(arg, line)) out.set.add(v);
+        }
+        return out;
+      }
+      case "intersection": {
+        const out = new PySet();
+        const others = args.map((a) => new Set(this.iterableToArray(a, line)));
+        for (const v of set.set.values()) {
+          if (others.every((s) => s.has(v))) out.set.add(v);
+        }
+        return out;
+      }
+      case "difference": {
+        const out = new PySet();
+        const exclude = new Set();
+        for (const arg of args) {
+          for (const v of this.iterableToArray(arg, line)) exclude.add(v);
+        }
+        for (const v of set.set.values()) {
+          if (!exclude.has(v)) out.set.add(v);
+        }
+        return out;
+      }
+      case "symmetric_difference": {
+        const other = new Set(this.iterableToArray(args[0], line));
+        const out = new PySet();
+        for (const v of set.set.values()) if (!other.has(v)) out.set.add(v);
+        for (const v of other.values()) if (!set.set.has(v)) out.set.add(v);
+        return out;
+      }
       case "copy": {
         const out = new PySet();
         for (const value of set.set.values()) out.set.add(value);
@@ -2939,11 +3511,17 @@ export class Interpreter {
     if (value instanceof PyRange) return `range(${value.start}, ${value.stop}, ${value.step})`;
     if (value instanceof PyFunction) return `<function ${value.name}>`;
     if (value instanceof PyLambda) return "<function <lambda>>";
+    if (value instanceof PyClass) return `<class '${value.name}'>`;
+    if (value instanceof PyType) return `<class '${value.name}'>`;
+    if (value instanceof PyInstance) return `<${value.pyClass.name} object>`;
+    if (value instanceof PyIterator) return "<iterator object>";
+    if (value instanceof PyExceptionValue) return value.message;
     return String(value);
   }
 
   display(value) {
     if (typeof value === "string") return value;
+    if (value instanceof PyExceptionValue) return value.message;
     return this.repr(value);
   }
 
@@ -2954,7 +3532,8 @@ export class Interpreter {
       "print", "len", "range", "max", "min", "abs", "sum", "sorted", "reversed",
       "enumerate", "zip", "int", "float", "str", "bool", "list", "tuple", "set",
       "dict", "deque", "any", "all", "round", "repr", "ord", "chr",
-      "isinstance", "divmod", "hex",
+      "isinstance", "divmod", "hex", "type", "iter", "next",
+      "Exception", "ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError", "RuntimeError",
     ]) {
       map.set(name, builtin(name));
     }
@@ -3041,11 +3620,44 @@ export class Interpreter {
         return out;
       }
       case "int": {
-        if (typeof args[0] === "string") return parseInt(args[0], args[1] || 10);
+        if (!args.length) return 0;
+        if (typeof args[0] === "string") {
+          const base = args[1] || 10;
+          const raw = args[0].trim().replace(/_/g, "");
+          const valid = base === 10
+            ? /^[+-]?\d+$/.test(raw)
+            : base === 16
+              ? /^[+-]?(?:0[xX])?[0-9a-fA-F]+$/.test(raw)
+              : base === 2
+                ? /^[+-]?(?:0[bB])?[01]+$/.test(raw)
+                : base === 8
+                  ? /^[+-]?(?:0[oO])?[0-7]+$/.test(raw)
+                  : !Number.isNaN(parseInt(raw, base));
+          if (!valid || !raw) {
+            throw new PyError(`ValueError: invalid literal for int() with base ${base}: ${this.repr(args[0])}`, line, "runtime", "ValueError");
+          }
+          const cleaned = raw.replace(/^(0[xXbBoO])/, "");
+          return parseInt(cleaned, base);
+        }
+        if (typeof args[0] === "boolean") return args[0] ? 1 : 0;
+        if (typeof args[0] !== "number") {
+          throw new PyError(`TypeError: int() argument must be a string or real number, not '${typeName(args[0])}'`, line, "runtime", "TypeError");
+        }
         return Math.trunc(args[0]);
       }
-      case "float":
+      case "float": {
+        if (!args.length) return 0.0;
+        if (typeof args[0] === "string") {
+          const raw = args[0].trim();
+          const num = Number(raw);
+          if (!raw || Number.isNaN(num)) {
+            throw new PyError(`ValueError: could not convert string to float: ${this.repr(args[0])}`, line, "runtime", "ValueError");
+          }
+          return num;
+        }
+        if (typeof args[0] === "boolean") return args[0] ? 1.0 : 0.0;
         return Number(args[0]);
+      }
       case "str":
         return args.length ? this.display(args[0]) : "";
       case "bool":
@@ -3059,8 +3671,22 @@ export class Interpreter {
         if (args.length) for (const value of this.iterableToArray(args[0], line)) set.set.add(value);
         return set;
       }
-      case "dict":
-        return new PyDict();
+      case "dict": {
+        const d = new PyDict();
+        if (args.length) {
+          if (args[0] instanceof PyDict) {
+            for (const [k, v] of args[0].map.entries()) d.map.set(k, v);
+          } else {
+            for (const item of this.iterableToArray(args[0], line)) {
+              const pair = this.iterableToArray(item, line);
+              if (pair.length !== 2) throw new PyError("ValueError: dictionary update sequence element has invalid length", line);
+              d.map.set(hashKey(pair[0]), pair[1]);
+            }
+          }
+        }
+        for (const [k, v] of Object.entries(kwargs || {})) d.map.set(hashKey(k), v);
+        return d;
+      }
       case "deque":
         return new PyDeque(args.length ? this.iterableToArray(args[0], line) : []);
       case "any":
@@ -3097,9 +3723,140 @@ export class Interpreter {
         }
         return value < 0 ? `-0x${Math.abs(value).toString(16)}` : `0x${value.toString(16)}`;
       }
+      case "type": {
+        if (args.length !== 1) throw new PyError("type() takes 1 argument", line);
+        return new PyType(typeName(args[0]), args[0]);
+      }
+      case "iter": {
+        if (args.length !== 1) throw new PyError("iter() takes 1 argument", line);
+        if (args[0] instanceof PyIterator) return args[0];
+        return new PyIterator(this.iterableToArray(args[0], line));
+      }
+      case "next": {
+        if (args.length < 1 || args.length > 2) throw new PyError("next() takes 1 or 2 arguments", line);
+        const it = args[0];
+        if (!(it instanceof PyIterator)) throw new PyError(`TypeError: '${typeName(it)}' object is not an iterator`, line);
+        if (it.index >= it.items.length) {
+          if (args.length === 2) return args[1];
+          throw new PyError("StopIteration: iterator exhausted", line);
+        }
+        return it.items[it.index++];
+      }
+      case "Exception":
+      case "ValueError":
+      case "TypeError":
+      case "KeyError":
+      case "IndexError":
+      case "ZeroDivisionError":
+      case "RuntimeError": {
+        const msg = args.length ? this.display(args[0]) : "";
+        return new PyExceptionValue(name, msg);
+      }
       default:
         throw new PyError(`Unknown builtin '${name}'`, line);
     }
+  }
+
+  makeMathModule() {
+    const wrap1 = (fnName, fn) => new PyBuiltin(fnName, (interp, args, kwargs, info) => {
+      if (typeof args[0] !== "number") throw new PyError(`TypeError: must be real number, not ${typeName(args[0])}`, info.line);
+      return fn(args[0]);
+    });
+    const wrap2 = (fnName, fn) => new PyBuiltin(fnName, (interp, args, kwargs, info) => {
+      if (typeof args[0] !== "number" || typeof args[1] !== "number") throw new PyError(`TypeError: must be real number`, info.line);
+      return fn(args[0], args[1]);
+    });
+    const factorial = new PyBuiltin("factorial", (interp, args, kwargs, info) => {
+      const n = Math.trunc(args[0]);
+      if (n < 0) throw new PyError("ValueError: factorial() not defined for negative values", info.line);
+      let acc = 1;
+      for (let i = 2; i <= n; i += 1) acc *= i;
+      return acc;
+    });
+    const gcd = wrap2("gcd", (a, b) => {
+      let x = Math.abs(Math.trunc(a));
+      let y = Math.abs(Math.trunc(b));
+      while (y !== 0) { const t = x % y; x = y; y = t; }
+      return x;
+    });
+    const isqrt = wrap1("isqrt", (n) => {
+      if (n < 0) throw new PyError("ValueError: isqrt() argument must be nonnegative", this.currentLine);
+      return Math.floor(Math.sqrt(Math.trunc(n)));
+    });
+    return new PyModule("math", {
+      pi: Math.PI,
+      e: Math.E,
+      sqrt: wrap1("sqrt", (n) => {
+        if (n < 0) throw new PyError("ValueError: math domain error", this.currentLine);
+        return Math.sqrt(n);
+      }),
+      floor: wrap1("floor", Math.floor),
+      ceil: wrap1("ceil", Math.ceil),
+      fabs: wrap1("fabs", Math.abs),
+      pow: wrap2("pow", Math.pow),
+      log: wrap1("log", Math.log),
+      log10: wrap1("log10", Math.log10),
+      sin: wrap1("sin", Math.sin),
+      cos: wrap1("cos", Math.cos),
+      factorial,
+      gcd,
+      isqrt,
+    });
+  }
+
+  makeJsonModule() {
+    return new PyModule("json", {
+      dumps: new PyBuiltin("dumps", (interp, args) => JSON.stringify(toPlain(args[0]))),
+      loads: new PyBuiltin("loads", (interp, args, kwargs, info) => {
+        try {
+          return fromPlain(JSON.parse(String(args[0])));
+        } catch (err) {
+          throw new PyError(`ValueError: Invalid JSON (${err.message})`, info.line, "runtime", "ValueError");
+        }
+      }),
+    });
+  }
+
+  makeRandomModule() {
+    const nextRand = () => {
+      this.rngSeed = (this.rngSeed * 1664525 + 1013904223) >>> 0;
+      return this.rngSeed / 4294967296;
+    };
+    return new PyModule("random", {
+      seed: new PyBuiltin("seed", (interp, args) => {
+        const s = Number(args[0]);
+        this.rngSeed = (Number.isFinite(s) ? Math.trunc(s) : 42) >>> 0;
+        return null;
+      }),
+      random: new PyBuiltin("random", () => nextRand()),
+      randint: new PyBuiltin("randint", (interp, args, kwargs, info) => {
+        const a = Math.trunc(args[0]);
+        const b = Math.trunc(args[1]);
+        if (a > b) throw new PyError("ValueError: empty range for randint()", info.line);
+        return a + Math.floor(nextRand() * (b - a + 1));
+      }),
+      randrange: new PyBuiltin("randrange", (interp, args, kwargs, info) => {
+        const start = args.length >= 2 ? Math.trunc(args[0]) : 0;
+        const stop = args.length >= 2 ? Math.trunc(args[1]) : Math.trunc(args[0]);
+        if (stop <= start) throw new PyError("ValueError: empty range for randrange()", info.line);
+        return start + Math.floor(nextRand() * (stop - start));
+      }),
+      choice: new PyBuiltin("choice", (interp, args, kwargs, info) => {
+        const arr = interp.iterableToArray(args[0], info.line);
+        if (!arr.length) throw new PyError("IndexError: cannot choose from an empty sequence", info.line);
+        return arr[Math.floor(nextRand() * arr.length)];
+      }),
+      shuffle: new PyBuiltin("shuffle", (interp, args, kwargs, info) => {
+        if (!Array.isArray(args[0])) throw new PyError("TypeError: shuffle() requires a mutable list", info.line);
+        for (let i = args[0].length - 1; i > 0; i -= 1) {
+          const j = Math.floor(nextRand() * (i + 1));
+          const tmp = args[0][i];
+          args[0][i] = args[0][j];
+          args[0][j] = tmp;
+        }
+        return null;
+      }),
+    });
   }
 
   makeHeapqModule() {

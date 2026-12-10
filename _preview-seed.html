@@ -27,6 +27,15 @@
   }));
   localStorage.setItem("algoverse:active-track", "dsa");
   localStorage.setItem("algoverse:theme", "light");
+  const params = new URLSearchParams(location.search);
+  const stage = params.get("state") || "solve";
+  const foundationsDone = { "foundations-watch": "2026-12-09T09:00:00.000Z" };
+  if (stage !== "check") foundationsDone["foundations-check"] = "2026-12-09T09:04:00.000Z";
+  const solved = {};
+  for (const problemId of (params.get("solved") || "").split(",")) {
+    const id = problemId.trim();
+    if (id) solved[id] = { status: "solved", solvedAt: new Date().toISOString(), language: "python" };
+  }
   localStorage.setItem(`algoverse:store:${uid}`, JSON.stringify({
     profile: {
       uid,
@@ -47,16 +56,16 @@
       companionHints: 6,
       lessonProgress: {
         foundations: {
-          completed: { "study-1": "2026-12-01T09:00:00.000Z", "interact-1": "2026-12-01T09:10:00.000Z" },
-          currentStepId: "practice-1",
-          startedAt: "2026-12-01T08:55:00.000Z",
-          updatedAt: "2026-12-06T09:00:00.000Z"
+          completed: foundationsDone,
+          currentStepId: stage === "check" ? "foundations-check" : "foundations-practice-sum-first-n",
+          startedAt: "2026-12-09T08:55:00.000Z",
+          updatedAt: "2026-12-09T09:04:00.000Z"
         },
         "arrays-strings": {
-          completed: { "study-1": "2026-12-03T09:00:00.000Z" },
-          currentStepId: "study-2",
-          startedAt: "2026-12-03T08:55:00.000Z",
-          updatedAt: "2026-12-05T09:00:00.000Z"
+          completed: { "arrays-strings-watch": "2026-12-07T09:00:00.000Z" },
+          currentStepId: "arrays-strings-check",
+          startedAt: "2026-12-07T08:55:00.000Z",
+          updatedAt: "2026-12-07T09:00:00.000Z"
         }
       },
       onboarding: {
@@ -72,10 +81,10 @@
       github: { login: "", repoByTrack: {}, autoPush: false },
       trackStats: {}
     },
-    solved: {},
+    solved,
     activity: {}
   }));
-  const target = new URLSearchParams(location.search).get("to") || "dashboard.html";
+  const target = params.get("to") || "dashboard.html";
   location.replace(target);
 </script>
 </body>

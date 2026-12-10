@@ -1,19 +1,9 @@
 import { initAppPage } from "../app.js";
-import { getTrack, getTracks } from "../../../data/catalog.js";
+import { getPublicTracks, getTrack } from "../../../data/catalog.js";
 import { getProfile, getSolvedIds, saveProfile } from "../../../firebase/firestore.js";
 import { trackLessonStates } from "../lesson-state.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId } from "../track-context.js";
 import { $, escapeHTML, icon, toast } from "../utils.js";
-
-const PLANNED = [
-  { id: "python", title: "Python from Zero", tagline: "Absolute beginners to confident scripters.", color: "#3B82A0", icon: "code", language: "Python" },
-  { id: "datascience", title: "Data Science", tagline: "NumPy, pandas, cleaning and analysis projects.", color: "#2A9D8F", icon: "chart", language: "Python" },
-  { id: "sql", title: "SQL & Databases", tagline: "Queries, joins, aggregates and schema design.", color: "#8E7DBE", icon: "grid", language: "SQL" },
-  { id: "java", title: "Java Backend", tagline: "Syntax, OOP, collections and a small project.", color: "#C06C84", icon: "stack", language: "Java" },
-  { id: "cybersecurity", title: "Cybersecurity", tagline: "Defensive Python labs, hashing, logs and a capstone.", color: "#355C7D", icon: "shield", language: "Python" },
-  { id: "web", title: "Web Foundations", tagline: "HTML, CSS and JavaScript in a sandbox.", color: "#E08D3C", icon: "globe", language: "JavaScript" },
-  { id: "aiml", title: "AI & ML Basics", tagline: "Vectors, regression, gradient descent and evaluation.", color: "#4E8FBF", icon: "brain", language: "Python" },
-];
 
 const boot = await initAppPage({ active: "tracks" });
 if (boot) {
@@ -21,32 +11,23 @@ if (boot) {
     host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 16));
   });
   initTracks();
+  window.addEventListener("algoverse:synced", (event) => {
+    if (event.detail?.changed) initTracks();
+  });
 }
 
 function initTracks() {
   const profile = getProfile() || {};
   const lessonProgress = profile.lessonProgress || {};
   const solvedIds = getSolvedIds();
-  const implemented = getTracks();
-  const cards = [];
-
-  for (const track of implemented) {
-    cards.push({ ...track, available: true });
-  }
-  for (const planned of PLANNED) {
-    if (getTrack(planned.id)) continue;
-    cards.push({ ...planned, available: false, premiumTopicIds: [] });
-  }
-
-  const order = ["dsa", "python", "datascience", "sql", "java", "cybersecurity", "web", "aiml"];
-  cards.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const cards = getPublicTracks().map((track) => ({ ...track, available: true }));
 
   $("#tracks-grid").innerHTML = cards.map((track) => trackCard(track, { profile, lessonProgress, solvedIds })).join("");
   for (const button of document.querySelectorAll("[data-switch-track]")) {
     button.addEventListener("click", async () => {
       const trackId = button.dataset.switchTrack;
       if (!getTrack(trackId)) {
-        toast(`${button.dataset.trackTitle || "That track"} is still in the build queue.`, "info", 3200);
+        toast(`${button.dataset.trackTitle || "That track"} is unavailable right now.`, "info", 3200);
         return;
       }
       setSelectedTrackId(trackId);

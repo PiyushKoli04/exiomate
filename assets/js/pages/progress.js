@@ -26,6 +26,9 @@ if (boot) {
     host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 16));
   });
   initProgress();
+  window.addEventListener("algoverse:synced", (event) => {
+    if (event.detail?.changed) initProgress();
+  });
 }
 
 function initProgress() {

@@ -130,6 +130,20 @@ html {
   overflow-x: clip;
 }
 
+html.app-booting body {
+  opacity: 0;
+}
+
+#app-header:empty {
+  min-height: 76px;
+}
+
+@media (max-width: 860px) {
+  #app-header:empty {
+    min-height: 68px;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -141,8 +155,15 @@ body {
   font-size: 15px;
   line-height: 1.55;
   letter-spacing: -0.005em;
+  transition: opacity 0.14s var(--ease);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
 }
 
 :focus-visible {
@@ -315,7 +336,7 @@ kbd {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   flex: none;
 }
 
@@ -328,6 +349,50 @@ kbd {
   color: #fff8f0;
   background: linear-gradient(145deg, #f1743c, var(--accent) 55%, var(--accent-deep));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 10px 22px -10px rgba(232, 89, 28, 0.7);
+}
+
+.brand-icon-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex: none;
+  object-fit: cover;
+  box-shadow: 0 6px 16px -8px rgba(232, 89, 28, 0.48);
+}
+
+.brand-wordmark {
+  height: 21px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.brand-wordmark-dark {
+  display: none;
+}
+
+[data-theme="dark"] .brand-wordmark-light {
+  display: none;
+}
+
+[data-theme="dark"] .brand-wordmark-dark {
+  display: block;
+}
+
+.brand-stacked-logo {
+  width: 94px;
+  height: 94px;
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55);
+}
+
+.footer-logo-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex: none;
 }
 
 .brand-word {
@@ -1536,13 +1601,23 @@ kbd {
 
 @media (max-width: 560px) {
   .brand {
-    gap: 8px;
+    gap: 7px;
   }
 
   .brand-mark {
     width: 34px;
     height: 34px;
     border-radius: 10px;
+  }
+
+  .brand-icon-img {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .brand-wordmark {
+    height: 17px;
   }
 
   .brand-word {

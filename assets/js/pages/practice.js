@@ -1,5 +1,9 @@
 import { initAppPage, refreshAppHeader } from "../app.js";
 import { getProblem, getProblemNeighbours, getTopic } from "../../../data/catalog.js";
+import { getApproach } from "../../../data/approaches.js";
+import { lessonWatch } from "../../../data/lessons.js";
+import { mountApproachPlayer } from "../approach-player.js";
+import { createWatchPlayer } from "../watch-player.js";
 import { isSolved, recordAttempt, recordHintUsage, recordSolve, streakInfo } from "../../../firebase/firestore.js";
 import { deepEqual, executePython, unorderedEqual } from "../../../core/interpreter.js";
 import { ExecutionSession } from "../../../core/execution-manager.js";
@@ -38,7 +42,7 @@ import {
 const ACTIVE_TRACK = activeTrack();
 const { problems: PROBLEMS } = ACTIVE_TRACK;
 
-const boot = await initAppPage({ active: "practice" });
+const boot = await initAppPage({ active: "practice", mountHeader: false });
 if (boot) {
   document.querySelectorAll("[data-icon]").forEach((host) => {
     host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 14));
@@ -114,6 +118,7 @@ function initPractice() {
   if (lessonStep) {
     saveLessonCurrent(topic.id, lessonStep.id).catch((error) => console.warn("EXIOMATE: could not save practice position.", error));
   }
+  renderSolveProgress(lessonState);
   if (requested !== problem.id) {
     history.replaceState({}, "", practiceHref(problem, topic, lessonStep));
   }
@@ -125,13 +130,16 @@ function initPractice() {
   const engineName = resolveEngineName(problem.visual?.engine || "array");
   const engineInfo = ENGINE_INFO[engineName] || ENGINE_INFO.array;
   const totalTests = problem.tests?.length || 0;
-  const starter = problem.starter?.python || "";
+  const starter = problem.starter?.python || problem.starterCode?.python || "";
   const draftKey = `algoverse:draft:${problem.id}`;
   const thresholdSeconds = readIdleThreshold();
   const practiceStartedAt = Date.now();
 
   let editor = null;
   let session = null;
+  let thinkStagePlayer = null;
+  let approachModalPlayer = null;
+  let topicWatchModalPlayer = null;
   let controls = null;
   let hintEngine = null;
   let previewRenderer = null;
@@ -142,11 +150,15 @@ function initPractice() {
   let idleSuggested = false;
   let passedHere = false;
   let nextTarget = null;
+  let currentSolveStage = ["read", "code"].includes(getParam("stage")) ? getParam("stage") : "think";
 
   let mobilePane = "problem";
 
   renderHead();
   renderDescription();
+  setupSolveFlowStages();
+  setupApproachModal();
+  setupTopicModal();
   renderPracticeBar();
   setupPracticeBar();
   setupMobileWorkspaceTabs();
@@ -156,19 +168,152 @@ function initPractice() {
   setupCompletionCard();
   setupCompanion();
 
-  function renderHead() {
-    $("#practice-breadcrumbs").innerHTML = `
-      <a href="roadmap.html">Roadmap</a>
-      ${icon("chevron-right", 11)}
-      <a href="topic.html?topic=${encodeURIComponent(topic.id)}">${escapeHTML(topic.title)}</a>
-      ${icon("chevron-right", 11)}
-      <span>${escapeHTML(problem.title)}</span>
-      ${icon("chevron-right", 11)}
-      <span class="breadcrumb-mode">${modeBadge("practice", "", { compact: true })}</span>`;
+  function setupSolveFlowStages() {
+    const pageInner = $(".practice-page-inner");
+    const thinkStage = $("#practice-stage-think");
+    const readStage = $("#practice-stage-read");
+    const codeStage = $("#practice-stage-code");
+    const thinkHost = $("#practice-think-host");
+    const readHost = $("#practice-read-host");
+    const mobileBar = $("#practice-lesson-bar");
+    const approach = getApproach(problem.id, problem);
 
-    $("#practice-mode-badge").innerHTML = modeBadge("practice");
-    $("#practice-step-badge").innerHTML = modeBadge("practice", lessonStep?.label || "Practice", { compact: true });
-    $("#practice-step-label").textContent = lessonStep ? `${lessonStep.label} of ${lessonStep.modeTotal} · ${topic.title}` : topic.title;
+    if (!thinkStage || !readStage || !codeStage) return;
+
+    function renderReadStage() {
+      if (!readHost) return;
+      const prompt = asArray(problem.prompt || "").filter(Boolean);
+      const examples = problem.examples || [];
+      const rules = problem.rules || problem.constraints || [];
+      const keyIdea = (topic.explanation && topic.explanation[0]) || null;
+      readHost.innerHTML = `
+        <div class="read-stage-head">
+          <div class="read-stage-meta">
+            <span class="solve-kicker">Level ${topic.level} · ${escapeHTML(topic.title)}</span>
+            <span class="badge-difficulty ${difficultyClass(problem.difficulty)}">${difficultyLabel(problem.difficulty)}</span>
+          </div>
+          <h2>${escapeHTML(problem.title)}</h2>
+        </div>
+        ${
+          keyIdea || topic.summary
+            ? `<div class="read-concept-box">
+                <div class="read-concept-top">
+                  <strong>Concept reminder: ${escapeHTML(keyIdea?.title || topic.title)}</strong>
+                  <button class="topic-inline-btn" type="button" id="read-open-topic">
+                    ${icon("book", 12)} Watch lesson video
+                  </button>
+                </div>
+                <p>${escapeHTML(keyIdea?.body || topic.summary || "")}</p>
+              </div>`
+            : ""
+        }
+        <div class="read-problem-body">
+          <h3>Question</h3>
+          ${prompt.map((p) => `<p>${p}</p>`).join("")}
+          ${
+            rules.length
+              ? `<div class="read-rules">
+                  <strong>Rules & constraints</strong>
+                  <ul>${rules.map((r) => `<li>${escapeHTML(r)}</li>`).join("")}</ul>
+                </div>`
+              : ""
+          }
+          ${
+            examples.length
+              ? `<div class="read-examples">
+                  <strong>Examples</strong>
+                  <div class="read-examples-grid">
+                    ${examples
+                      .map(
+                        (ex, idx) => `
+                      <div class="example-block">
+                        <div class="example-head">Example ${idx + 1}</div>
+                        <div class="example-body">
+                          <div><b>Input:</b> ${escapeHTML(String(ex.input))}</div>
+                          <div><b>Output:</b> <span class="out">${escapeHTML(String(ex.output))}</span></div>
+                        </div>
+                      </div>`
+                      )
+                      .join("")}
+                  </div>
+                </div>`
+              : ""
+          }
+        </div>`;
+
+      $("#read-open-topic")?.addEventListener("click", () => $("#topic-toggle")?.click());
+    }
+
+    function setSolveStage(stage) {
+      currentSolveStage = stage;
+      if (pageInner) pageInner.dataset.solveStage = stage;
+      document.body.dataset.solveStage = stage;
+
+      thinkStagePlayer?.destroy?.();
+      thinkStagePlayer = null;
+      if (stage !== "think" && thinkHost) thinkHost.innerHTML = "";
+
+      thinkStage.hidden = stage !== "think";
+      readStage.hidden = stage !== "read";
+      codeStage.hidden = stage !== "code";
+      if (mobileBar) mobileBar.hidden = stage !== "code";
+
+      const order = ["think", "read", "code"];
+      const activeIdx = order.indexOf(stage);
+      $$("[data-solve-stage-btn]").forEach((btn) => {
+        const idx = order.indexOf(btn.dataset.solveStageBtn);
+        const isActive = idx === activeIdx;
+        const isDone = idx < activeIdx;
+        btn.classList.toggle("is-active", isActive);
+        btn.classList.toggle("is-done", isDone);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+
+      if (stage === "think") {
+        if (thinkHost && approach) {
+          thinkStagePlayer = mountApproachPlayer({ container: thinkHost, approach });
+        } else if (thinkHost) {
+          thinkHost.innerHTML = `<p class="solve-copy">${escapeHTML(topic.summary || problem.title)}</p>`;
+        }
+      } else if (stage === "read") {
+        renderReadStage();
+      } else if (stage === "code") {
+        if (window.innerWidth <= 900) switchMobilePaneIfCompact("problem");
+        session?.paint?.();
+      }
+    }
+
+    $$("[data-solve-stage-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => setSolveStage(btn.dataset.solveStageBtn));
+    });
+    $$("[data-goto-stage]").forEach((btn) => {
+      btn.addEventListener("click", () => setSolveStage(btn.dataset.gotoStage));
+    });
+
+    setSolveStage(currentSolveStage);
+  }
+
+  function topicStepHref(mode) {
+    const match = lessonState.steps.find((item) => item.mode === mode);
+    if (!match) return `topic.html?topic=${encodeURIComponent(topic.id)}`;
+    return `topic.html?topic=${encodeURIComponent(topic.id)}&step=${encodeURIComponent(match.id)}`;
+  }
+
+  function renderHead() {
+    const bread = $("#practice-breadcrumbs");
+    if (bread) {
+      bread.innerHTML = `
+      <a href="roadmap.html">${escapeHTML(ACTIVE_TRACK.title)}</a>
+      ${icon("chevron-right", 11)}
+      <a href="${topicStepHref("watch")}" title="Open topic Watch lesson">${escapeHTML(topic.title)}</a>`;
+    }
+
+    const modeSlot = $("#practice-mode-badge");
+    if (modeSlot) modeSlot.innerHTML = modeBadge("practice");
+    const stepBadge = $("#practice-step-badge");
+    if (stepBadge) stepBadge.innerHTML = modeBadge("practice", lessonStep?.label || "Practice", { compact: true });
+    const stepLabel = $("#practice-step-label");
+    if (stepLabel) stepLabel.textContent = lessonStep ? `${lessonStep.label} of ${lessonStep.modeTotal} · ${topic.title}` : topic.title;
     $("#problem-title").textContent = problem.title;
     const difficulty = String(problem.difficulty || "easy").toLowerCase();
     const difficultyBadge = $("#problem-difficulty");
@@ -176,23 +321,20 @@ function initPractice() {
     difficultyBadge.textContent = difficultyLabel(difficulty);
     $("#problem-solved").hidden = !isSolved(problem.id);
 
-    const tags = Array.isArray(problem.tags) ? problem.tags.slice(0, 3) : [];
-    $("#practice-meta").innerHTML = [
-      `<span class="chip">${icon("layers", 11)} Level ${topic.level || "-"}</span>`,
-      `<span class="chip">${icon("code", 11)} Python</span>`,
-      ...tags.map((tag) => `<span class="chip">${escapeHTML(tag)}</span>`),
-      `<span class="chip">${icon("list", 11)} ${totalTests} test${totalTests === 1 ? "" : "s"}</span>`,
-    ].join("");
+    const metaHost = $("#practice-meta");
+    if (metaHost) {
+      metaHost.innerHTML = [
+        `<span class="solve-meta-item">Level ${topic.level || "-"}</span>`,
+        `<span class="solve-meta-item">${totalTests} test${totalTests === 1 ? "" : "s"}</span>`,
+        `<span class="solve-meta-item">${problem.estimatedMinutes || 12} min</span>`,
+      ].join('<span class="solve-meta-dot" aria-hidden="true">·</span>');
+    }
 
     const stepFor = (problemId) => topic.lessonSteps?.find((step) => step.mode === "practice" && step.problemId === problemId) || null;
     const previous = neighbours.previous;
     const next = neighbours.next;
     const prevHref = previous ? practiceHref(previous, topic, stepFor(previous.id)) : `topic.html?topic=${encodeURIComponent(topic.id)}`;
     const nextHref = next ? practiceHref(next, topic, stepFor(next.id)) : `topic.html?topic=${encodeURIComponent(topic.id)}`;
-    $("#practice-prev").href = prevHref;
-    $("#practice-next").href = nextHref;
-    $("#practice-prev").toggleAttribute("disabled", !previous);
-    $("#practice-prev").style.opacity = previous ? "" : "0.45";
     $("#problem-prev-link").href = prevHref;
     $("#problem-prev-link").toggleAttribute("disabled", !previous);
     $("#problem-prev-link").style.opacity = previous ? "" : "0.4";
@@ -201,15 +343,34 @@ function initPractice() {
     $("#result-runtime").textContent = "Not run yet";
     $("#practice-engine").textContent = engineInfo.label;
     $("#hint-count").textContent = String(hintEngine?.hints?.length || problem.hints?.length || 4);
-    $("#lesson-bar-title").textContent = problem.title;
-    $("#lesson-bar-caption").textContent = `${lessonStep?.label || "Practice"} · ${topic.title}`;
+    const barTitle = $("#lesson-bar-title");
+    if (barTitle) barTitle.textContent = problem.title;
+    const barCap = $("#lesson-bar-caption");
+    if (barCap) barCap.textContent = `${lessonStep?.label || "Practice"} · ${topic.title}`;
   }
 
   function renderDescription() {
     const prompt = asArray(problem.prompt || "").filter(Boolean);
     const examples = problem.examples || [];
     const constraints = problem.constraints || [];
+    const hasApproach = Boolean(getApproach(problem.id, problem));
     $("#problem-description").innerHTML = `
+      ${
+        hasApproach
+          ? `<div class="solve-help-actions">
+              <button class="approach-inline-btn" type="button" id="open-approach">
+                ${icon("play", 12)} See how to think about this problem
+              </button>
+              <button class="topic-inline-btn" type="button" id="open-topic-review">
+                ${icon("book", 12)} Review ${escapeHTML(topic.title)}
+              </button>
+            </div>`
+          : `<div class="solve-help-actions">
+              <button class="topic-inline-btn" type="button" id="open-topic-review">
+                ${icon("book", 12)} Review ${escapeHTML(topic.title)}
+              </button>
+            </div>`
+      }
       <div class="problem-statement">
         ${prompt.map((paragraph) => `<p>${paragraph}</p>`).join("")}
       </div>
@@ -248,8 +409,7 @@ function initPractice() {
   }
 
   function setupEditor() {
-    $("#lesson-primary").disabled = true;
-    $("#run-trace").disabled = true;
+    toggleRunButtons(true);
     const host = $("#practice-editor");
     host.innerHTML = '<div class="editor-fallback-note">Loading the editor…</div>';
     const savedDraft = (() => {
@@ -287,9 +447,8 @@ function initPractice() {
   }
 
   function createCodeEditorDone() {
-    $("#lesson-primary").disabled = false;
-    $("#run-trace").disabled = false;
-    setEditorStatus("Ready. All tests run in your browser.", "");
+    toggleRunButtons(false);
+    setEditorStatus("Ready · 4-space auto-indent active.", "");
   }
 
   function setEditorStatus(message, tone = "") {
@@ -299,25 +458,53 @@ function initPractice() {
     host.style.color = tone === "warn" ? "var(--gold)" : tone === "mint" ? "var(--mint)" : "";
   }
 
+  function renderSolveProgress(state) {
+    const host = document.querySelector(".solve-progress");
+    if (!host || !state) return;
+    host.innerHTML = ["watch", "check", "practice"]
+      .map((mode, index) => {
+        const step = state.steps.find((item) => item.mode === mode);
+        const done = Boolean(step?.done);
+        const current = mode === "practice";
+        const unlocked = Boolean(step?.unlocked) || done;
+        const classes = ["solve-progress-step"];
+        if (done && !current) classes.push("is-done");
+        if (current) classes.push("is-current");
+        const mark = done && !current ? icon("check", 12) : String(index + 1);
+        const label = step?.label || mode;
+        if (!current && unlocked && step) {
+          const href = `topic.html?topic=${encodeURIComponent(topic.id)}&step=${encodeURIComponent(step.id)}`;
+          classes.push("is-clickable");
+          return `<a class="${classes.join(" ")}" href="${href}" title="Revisit ${escapeHTML(label)}"><span>${mark}</span><span>${escapeHTML(label)}</span></a>`;
+        }
+        return `<span class="${classes.join(" ")}"><span>${mark}</span><span>${escapeHTML(label)}</span></span>`;
+      })
+      .join("");
+  }
+
   function renderPracticeBar() {
-    $("#lesson-bar-badge").innerHTML = modeBadge("practice", "", { compact: true });
-    const primary = $("#lesson-primary");
-    if (passedHere) {
-      primary.innerHTML = `${icon("arrow-right", 15)} <span>${escapeHTML(nextTarget?.label || "Next step")}</span>`;
-      primary.disabled = false;
-      return;
-    }
-    primary.innerHTML = `${icon("check-circle", 15)} <span>Run &amp; check</span>`;
-    primary.disabled = running || !editor;
+    const barBadge = $("#lesson-bar-badge");
+    if (barBadge) barBadge.innerHTML = modeBadge("practice", "", { compact: true });
+    $$("[data-run-primary]").forEach((primary) => {
+      if (passedHere) {
+        primary.innerHTML = `${icon("arrow-right", 14)} <span>${escapeHTML(nextTarget?.label || "Next step")}</span>`;
+        primary.disabled = false;
+      } else {
+        primary.innerHTML = `${icon("check-circle", 14)} <span>Run &amp; check</span>`;
+        primary.disabled = running || !editor;
+      }
+    });
   }
 
   function setupPracticeBar() {
-    $("#lesson-primary").addEventListener("click", () => {
-      if (passedHere && nextTarget) {
-        window.location.href = nextTarget.href;
-        return;
-      }
-      runTests();
+    $$("[data-run-primary]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (passedHere && nextTarget) {
+          window.location.href = nextTarget.href;
+          return;
+        }
+        runTests();
+      });
     });
     $("#lesson-back").addEventListener("click", () => {
       const step = lessonStep || lessonState.currentStep;
@@ -403,10 +590,11 @@ function initPractice() {
     function setOpen(open) {
       grid.classList.toggle("is-viz-collapsed", !open);
       headToggle.setAttribute("aria-expanded", String(open));
-      headToggle.innerHTML = `${icon("eye", 14)} <span>${open ? "Hide visualizer" : "Visualizer"}</span>`;
+      headToggle.classList.toggle("is-active", open);
+      headToggle.innerHTML = `${icon("eye", 14)} <span>${open ? "Hide trace" : "Trace"}</span>`;
       panelToggle?.setAttribute("aria-expanded", String(open));
-      panelToggle?.setAttribute("aria-label", open ? "Collapse visualizer" : "Expand visualizer");
-      panelToggle?.setAttribute("title", open ? "Collapse visualizer" : "Expand visualizer");
+      panelToggle?.setAttribute("aria-label", open ? "Close trace" : "Open trace");
+      panelToggle?.setAttribute("title", open ? "Close trace" : "Open trace");
       if (open) {
         if (window.innerWidth <= 900) switchMobilePaneIfCompact("viz");
         session?.paint?.();
@@ -420,8 +608,8 @@ function initPractice() {
       }
       setOpen(grid.classList.contains("is-viz-collapsed"));
     });
-    panelToggle?.addEventListener("click", () => setOpen(grid.classList.contains("is-viz-collapsed")));
-    setOpen(window.innerWidth >= 1180);
+    panelToggle?.addEventListener("click", () => setOpen(false));
+    setOpen(false);
   }
 
   function setupCompletionCard() {
@@ -437,6 +625,176 @@ function initPractice() {
     overlay.hidden = true;
     document.body.classList.remove("completion-open");
     $("#lesson-primary").focus({ preventScroll: true });
+  }
+
+  function setupApproachModal() {
+    const approach = getApproach(problem.id, problem);
+    const overlay = $("#approach-overlay");
+    const host = $("#practice-approach-host");
+    if (!overlay || !host || !approach) return;
+
+    const open = () => {
+      approachModalPlayer?.destroy();
+      overlay.hidden = false;
+      approachModalPlayer = mountApproachPlayer({ container: host, approach });
+    };
+    const close = () => {
+      overlay.hidden = true;
+      approachModalPlayer?.destroy();
+      approachModalPlayer = null;
+      host.innerHTML = "";
+    };
+
+    $("#open-approach")?.addEventListener("click", open);
+    $("#approach-close")?.addEventListener("click", close);
+    $("#approach-start")?.addEventListener("click", () => {
+      close();
+      editor?.focus?.();
+    });
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) close();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !overlay.hidden) close();
+    });
+  }
+
+  function setupTopicModal() {
+    const overlay = $("#topic-overlay");
+    const host = $("#practice-topic-host");
+    const fullLink = $("#topic-open-full");
+    if (!overlay || !host) return;
+    if (fullLink) fullLink.href = topicStepHref("watch");
+
+    const media = lessonWatch(topic.id);
+    const explanations = Array.isArray(topic.explanation) ? topic.explanation : [];
+    const points = Array.isArray(topic.keyPoints) ? topic.keyPoints : [];
+    const subtopics = Array.isArray(topic.subtopics) ? topic.subtopics : [];
+
+    const renderContent = () => {
+      host.innerHTML = `
+        <div class="topic-modal-head">
+          <div>
+            <span class="solve-kicker">Level ${topic.level} · Topic recap</span>
+            <h2 id="topic-modal-title">${escapeHTML(topic.title)}</h2>
+            <p class="solve-copy" style="margin:6px 0 0;color:var(--ink-soft)">${escapeHTML(topic.summary || topic.tagline || "")}</p>
+          </div>
+          ${
+            media
+              ? `<button class="btn btn-ghost btn-sm" type="button" id="topic-watch-toggle" aria-expanded="false">
+                  ${icon("play", 13)} Rewatch visual lesson
+                </button>`
+              : ""
+          }
+        </div>
+        ${media ? `<div class="topic-watch-embed" id="practice-topic-watch-host" hidden></div>` : ""}
+        ${
+          subtopics.length
+            ? `<div class="topic-subtopics-bar">
+                <strong class="topic-subtopics-label">Subtopics covered (${subtopics.length}) — click any topic to jump video:</strong>
+                <div class="topic-subtopics-list">
+                  ${subtopics
+                    .map(
+                      (sub, idx) =>
+                        `<button class="topic-subtopic-chip" type="button" data-jump-scene="${idx}">${escapeHTML(sub)}</button>`
+                    )
+                    .join("")}
+                </div>
+              </div>`
+            : ""
+        }
+        ${
+          explanations.length
+            ? `<div class="topic-refresher-grid">
+                ${explanations
+                  .map(
+                    (card, idx) => `
+                  <article class="topic-refresher-card">
+                    <span>${String(idx + 1).padStart(2, "0")}</span>
+                    <h3>${escapeHTML(card.title)}</h3>
+                    <p>${escapeHTML(card.body || "")}</p>
+                  </article>`
+                  )
+                  .join("")}
+              </div>`
+            : ""
+        }
+        ${
+          points.length
+            ? `<div class="topic-refresher-points">
+                <strong>Key takeaways</strong>
+                <ul>${points.map((pt) => `<li>${escapeHTML(pt)}</li>`).join("")}</ul>
+              </div>`
+            : ""
+        }`;
+
+      const toggleWatchBtn = $("#topic-watch-toggle");
+      const watchEmbed = $("#practice-topic-watch-host");
+      const openWatchScene = (sceneIdx = 0) => {
+        if (!watchEmbed || !media) return;
+        watchEmbed.hidden = false;
+        toggleWatchBtn?.setAttribute("aria-expanded", "true");
+        if (topicWatchModalPlayer?.seekTo) {
+          topicWatchModalPlayer.seekTo(sceneIdx);
+        } else {
+          topicWatchModalPlayer?.destroy();
+          topicWatchModalPlayer = createWatchPlayer({
+            container: watchEmbed,
+            lesson: media,
+            topic,
+            initialScene: sceneIdx,
+            onContinue: () => close(),
+            onSkip: () => close(),
+          });
+        }
+        if (toggleWatchBtn) toggleWatchBtn.innerHTML = `${icon("close", 13)} Hide video`;
+      };
+
+      toggleWatchBtn?.addEventListener("click", () => {
+        if (!watchEmbed || !media) return;
+        const opening = watchEmbed.hidden;
+        if (opening) {
+          openWatchScene(0);
+        } else {
+          watchEmbed.hidden = true;
+          toggleWatchBtn.setAttribute("aria-expanded", "false");
+          topicWatchModalPlayer?.destroy();
+          topicWatchModalPlayer = null;
+          watchEmbed.innerHTML = "";
+          toggleWatchBtn.innerHTML = `${icon("play", 13)} Rewatch visual lesson`;
+        }
+      });
+
+      $$("[data-jump-scene]", host).forEach((btn) => {
+        btn.addEventListener("click", () => openWatchScene(Number(btn.dataset.jumpScene || 0)));
+      });
+    };
+
+    const open = () => {
+      topicWatchModalPlayer?.destroy();
+      topicWatchModalPlayer = null;
+      renderContent();
+      overlay.hidden = false;
+    };
+
+    const close = () => {
+      overlay.hidden = true;
+      topicWatchModalPlayer?.destroy();
+      topicWatchModalPlayer = null;
+      host.innerHTML = "";
+      editor?.focus?.();
+    };
+
+    $("#topic-toggle")?.addEventListener("click", open);
+    $("#open-topic-review")?.addEventListener("click", open);
+    $("#topic-close")?.addEventListener("click", close);
+    $("#topic-back")?.addEventListener("click", close);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) close();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !overlay.hidden) close();
+    });
   }
 
   function showCompletion({ durationMs, firstSolve, previousStreak }) {
@@ -503,6 +861,14 @@ function initPractice() {
         maxEvents: 1600,
         maxSteps: 80000,
       });
+      const grid = $("#practice-grid");
+      if (grid?.classList.contains("is-viz-collapsed")) {
+        grid.classList.remove("is-viz-collapsed");
+        $("#viz-toggle")?.setAttribute("aria-expanded", "true");
+        $("#viz-toggle")?.classList.add("is-active");
+        const vt = $("#viz-toggle");
+        if (vt) vt.innerHTML = `${icon("eye", 14)} <span>Hide trace</span>`;
+      }
       showTrace(result);
       switchMobilePaneIfCompact("viz");
       if (result.output?.trim()) appendConsole(result.output, "normal");
@@ -643,8 +1009,13 @@ function initPractice() {
   }
 
   function toggleRunButtons(disabled) {
-    $("#run-trace").disabled = disabled;
-    if (!passedHere) $("#lesson-primary").disabled = disabled;
+    const rt = $("#run-trace");
+    if (rt) rt.disabled = disabled;
+    if (!passedHere) {
+      $$("[data-run-primary]").forEach((btn) => {
+        btn.disabled = disabled;
+      });
+    }
   }
 
   async function finalizeLessonPass(firstRun, previousStreak, firstSolve) {
@@ -681,6 +1052,12 @@ function initPractice() {
         return {
           href: lessonStepHref(topic, upcoming),
           label: "Next problem",
+        };
+      }
+      if (upcoming?.mode === "done") {
+        return {
+          href: lessonStepHref(topic, upcoming),
+          label: "Finish lesson",
         };
       }
     }
@@ -787,7 +1164,8 @@ function initPractice() {
       onDismiss: () => $("#companion-message").classList.remove("is-hidden"),
     });
 
-    $("#companion-threshold").textContent = `${thresholdSeconds}s`;
+    const threshold = $("#companion-threshold");
+    if (threshold) threshold.textContent = `${thresholdSeconds}s`;
     setupTabs();
     bindCompanionOpeners();
     renderHints();
@@ -801,7 +1179,7 @@ function initPractice() {
       }
       previewRenderer.show({ problem, hint, ghost: hintEngine.ghostSpec(hint) });
     });
-    $("#companion-fab").addEventListener("click", () => setCompanionOpen(true));
+    $("#companion-fab")?.addEventListener("click", () => setCompanionOpen(true));
     $("#companion-close").addEventListener("click", () => setCompanionOpen(false));
     $("#companion-backdrop").addEventListener("click", () => setCompanionOpen(false));
     document.addEventListener("keydown", (event) => {
@@ -813,32 +1191,45 @@ function initPractice() {
       onIdle: () => {
         if (isSolved(problem.id) || !hintEngine.hasMore) return;
         idleSuggested = true;
-        $("#companion-fab").classList.add("is-suggesting");
-        $("#companion-status-label").classList.add("is-active");
-        $("#companion-status-label span").textContent = "Ready to help";
-        $("#companion-status-text").textContent = "You’ve been quiet for a moment. Want a single nudge, or would you rather keep working?";
-        $("#companion-idle-timer").textContent = "now";
-        toast("Companion is ready with a nudge.", "info", 3600);
+        $("#companion-fab")?.classList.add("is-suggesting");
+        const statusLabel = $("#companion-status-label");
+        if (statusLabel) {
+          statusLabel.classList.add("is-active");
+          const span = statusLabel.querySelector("span");
+          if (span) span.textContent = "Ready to help";
+        }
+        const statusText = $("#companion-status-text");
+        if (statusText) statusText.textContent = "You’ve been quiet for a moment. Want a single nudge, or would you rather keep working?";
+        const timerEl = $("#companion-idle-timer");
+        if (timerEl) timerEl.textContent = "now";
       },
       onActive: () => {
-        $("#companion-fab").classList.remove("is-suggesting");
-        $("#companion-status-label").classList.remove("is-active");
-        $("#companion-status-label span").textContent = "Working quietly";
-        $("#companion-status-text").textContent = "I’ll stay quiet while you work. If you stall for a moment, I’ll offer a nudge.";
+        $("#companion-fab")?.classList.remove("is-suggesting");
+        const statusLabel = $("#companion-status-label");
+        if (statusLabel) {
+          statusLabel.classList.remove("is-active");
+          const span = statusLabel.querySelector("span");
+          if (span) span.textContent = "Working quietly";
+        }
+        const statusText = $("#companion-status-text");
+        if (statusText) statusText.textContent = "I’ll stay quiet while you work. If you stall for a moment, I’ll offer a nudge.";
         idleSuggested = false;
       },
     });
     idleTracker.start();
 
     idleInterval = setInterval(() => {
+      const fillEl = $("#companion-idle-fill");
+      const timerEl = $("#companion-idle-timer");
+      if (!fillEl || !timerEl) return;
       if (!idleTracker || idleTracker.idle) {
-        $("#companion-idle-fill").style.width = "100%";
-        if (idleTracker?.idle) $("#companion-idle-timer").textContent = idleSuggested ? "now" : "paused";
+        fillEl.style.width = "100%";
+        if (idleTracker?.idle) timerEl.textContent = idleSuggested ? "now" : "paused";
         return;
       }
       const remaining = Math.max(0, idleTracker.idleMs - (Date.now() - idleTracker.lastInteraction));
-      $("#companion-idle-timer").textContent = `${Math.ceil(remaining / 1000)}s`;
-      $("#companion-idle-fill").style.width = `${Math.min(100, ((thresholdSeconds * 1000 - remaining) / (thresholdSeconds * 1000)) * 100)}%`;
+      timerEl.textContent = `${Math.ceil(remaining / 1000)}s`;
+      fillEl.style.width = `${Math.min(100, ((thresholdSeconds * 1000 - remaining) / (thresholdSeconds * 1000)) * 100)}%`;
     }, 1000);
 
     if (getParam("companion") === "1") {
@@ -898,8 +1289,8 @@ function initPractice() {
     root.classList.toggle("is-open", open);
     $("#companion-backdrop").classList.toggle("is-open", open);
     drawer.setAttribute("aria-hidden", String(!open));
-    fab.setAttribute("aria-expanded", String(open));
-    if (open) fab.classList.remove("is-suggesting");
+    fab?.setAttribute("aria-expanded", String(open));
+    if (open) fab?.classList.remove("is-suggesting");
     if (!open) {
       previewRenderer?.clear();
       return;
@@ -920,8 +1311,10 @@ function initPractice() {
     if (!hint) return;
     const current = hintEngine.current;
     previewRenderer.show({ problem, hint: current, ghost: hintEngine.ghostSpec(current) });
-    $("#companion-message").innerHTML = `${icon("lightbulb", 15)}<span><strong>${escapeHTML(hintKindLabel(current.kind))} unlocked.</strong> Try the next small step before asking for another layer.</span>`;
-    $("#companion-status-text").textContent = "Use the hint, edit the code, and run again. I’ll wait.";
+    const msg = $("#companion-message");
+    if (msg) msg.innerHTML = `${icon("lightbulb", 15)}<span><strong>${escapeHTML(hintKindLabel(current.kind))} unlocked.</strong> Try the next small step before asking for another layer.</span>`;
+    const statusText = $("#companion-status-text");
+    if (statusText) statusText.textContent = "Use the hint, edit the code, and run again.";
     renderHints();
   }
 
@@ -953,8 +1346,11 @@ function initPractice() {
     const total = hints.length;
     $("#hint-count").textContent = String(total);
     $("#companion-hint-count").textContent = `${used} / ${total} revealed`;
-    $("#companion-fab-badge").textContent = String(Math.max(0, total - used));
-    $("#companion-fab-badge").hidden = total - used <= 0;
+    const badge = $("#companion-fab-badge");
+    if (badge) {
+      badge.textContent = String(Math.max(0, total - used));
+      badge.hidden = total - used <= 0;
+    }
     $("#companion-preview").disabled = used === 0;
 
     const revealButton = $("#companion-reveal");

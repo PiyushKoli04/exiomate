@@ -1248,13 +1248,15 @@ body::before {
   box-shadow: var(--shadow-card);
 }
 
-.roadmap-level,
-.level-card {
+.roadmap-level {
   padding: 20px;
 }
 
-.roadmap-level:hover,
-.level-card:hover {
+.level-card {
+  border-radius: 18px;
+}
+
+.roadmap-level:hover {
   border-color: var(--line-strong);
   box-shadow: var(--shadow-md);
 }
@@ -3297,5 +3299,59 @@ body::before {
 
   .storybook-dot::before {
     transition: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .app-header {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .app-header .brand {
+    gap: 6px;
+  }
+
+  .app-header .brand-icon-img {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .app-header .brand-wordmark {
+    height: 15px;
+  }
+
+  .app-header .header-actions {
+    gap: 4px;
+  }
+
+  .app-header .track-switcher-trigger {
+    height: 30px;
+    padding: 0 7px;
+    gap: 4px;
+  }
+
+  .app-header .streak-pill {
+    height: 30px;
+    padding: 0 6px;
+    font-size: 0.68rem;
+    gap: 3px;
+  }
+
+  .app-header .icon-btn,
+  .app-header .icon-button-circle {
+    width: 30px;
+    height: 30px;
+  }
+
+  .app-header .avatar-trigger {
+    padding: 0;
+  }
+
+  .app-header .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 0.62rem;
   }
 }

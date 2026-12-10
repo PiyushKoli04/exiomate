@@ -1,5 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="18" fill="#201d19"/>
-  <path d="M32 12l4.5 13.5L50 30l-13.5 4.5L32 48l-4.5-13.5L14 30l13.5-4.5L32 12Z" fill="#f2703a"/>
-  <circle cx="49" cy="49" r="4" fill="#7cd2c5"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffaf3"/>
+      <stop offset="100%" stop-color="#fcedde"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff931e"/>
+      <stop offset="60%" stop-color="#f25711"/>
+      <stop offset="100%" stop-color="#dc3500"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <path d="M0 16C0 7.2 7.2 0 16 0h14C24 11 12 18 0 21V16Z" fill="#ff9e66" opacity="0.48"/>
+  <path d="M64 48c0 8.8-7.2 16-16 16H34c6-11 18-18 30-21v5Z" fill="#ff9e66" opacity="0.48"/>
+  <path d="M27 17h18c1.7 0 2.5 2 1.3 3.2L41 25.5H28.5L19 35c-1.1 1.1-2.9 1.1-4 0l-1.5-1.5c-1.1-1.1-1.1-2.9 0-4L25 18c.5-.6 1.2-1 2-1Z" fill="url(#accent)"/>
+  <path d="M27.5 27.5H39c1.6 0 2.4 1.9 1.3 3.1l-4.2 4.2h-8.5l-6.4 6.4 1.2 1.2h19.1c1.6 0 2.4 1.9 1.3 3.1l-3.8 3.8c-.6.6-1.3.9-2.1.9H21.2c-.8 0-1.6-.3-2.2-.9l-4.4-4.4c-1.1-1.1-1.1-2.9 0-4l10.8-10.8c.6-.6 1.3-1 2.1-1Z" fill="url(#accent)"/>
+  <path d="M43 26.2c0-1.1 1.2-1.8 2.2-1.2l7.2 4.4c.9.5.9 1.9 0 2.4l-7.2 4.4c-1 .6-2.2-.1-2.2-1.2v-8.8Z" fill="url(#accent)"/>
 </svg>

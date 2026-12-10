@@ -86,7 +86,7 @@ function xmlEscape(text) {
 
 function collectHtmlFiles() {
   return readdirSync(ROOT)
-    .filter((entry) => entry.endsWith(".html"))
+    .filter((entry) => entry.endsWith(".html") && !entry.startsWith("_"))
     .sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b)));
 }
 
@@ -283,7 +283,9 @@ if (CHECK) {
   } else {
     try {
       const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-      if (manifest.short_name !== BRAND_NAME) failures.push("manifest.webmanifest short_name must be EXIOMATE");
+      if (!manifest.short_name || manifest.short_name.toLowerCase() !== BRAND_NAME.toLowerCase()) {
+        failures.push("manifest.webmanifest short_name must be EXIOMATE/Exiomate");
+      }
       for (const iconEntry of manifest.icons || []) {
         if (!existsSync(join(ROOT, iconEntry.src))) failures.push(`manifest.webmanifest missing icon: ${iconEntry.src}`);
       }

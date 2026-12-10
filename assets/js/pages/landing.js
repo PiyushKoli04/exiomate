@@ -1,4 +1,4 @@
-import { getCurrentUser } from "../../../firebase/auth.js";
+import { getCachedUser, getCurrentUser } from "../../../firebase/auth.js";
 import { currentTheme, icon, initTheme, toggleTheme } from "../utils.js";
 
 initTheme();
@@ -61,18 +61,24 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+function applyLandingSignedInState() {
+  signInLinks.forEach((link) => {
+    link.setAttribute("href", "dashboard.html");
+    link.textContent = "Dashboard";
+  });
+  primaryCtas.forEach((cta) => {
+    cta.setAttribute("href", "dashboard.html");
+    cta.innerHTML = `Open dashboard ${icon("arrow-right", 17)}`;
+  });
+}
+
+if (getCachedUser()) {
+  applyLandingSignedInState();
+}
+
 try {
   const user = await getCurrentUser();
-  if (user) {
-    signInLinks.forEach((link) => {
-      link.setAttribute("href", "dashboard.html");
-      link.textContent = "Dashboard";
-    });
-    primaryCtas.forEach((cta) => {
-      cta.setAttribute("href", "dashboard.html");
-      cta.innerHTML = `Open dashboard ${icon("arrow-right", 17)}`;
-    });
-  }
+  if (user) applyLandingSignedInState();
 } catch {
   /* landing page works without auth */
 }

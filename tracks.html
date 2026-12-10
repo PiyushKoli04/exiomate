@@ -16,14 +16,27 @@
   <meta property="og:title" content="Tracks — EXIOMATE" />
   <meta property="og:description" content="Choose a learning track in EXIOMATE." />
   <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261207" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261207" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/app.js" />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="firebase/firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
+  <script src="assets/js/boot.js?v=20261210"></script>
 </head>
 
 <body>
@@ -32,25 +45,25 @@
     <main class="page-content">
       <div class="tracks-page">
         <header class="tracks-head">
-          <span class="eyebrow">Learning tracks</span>
-          <h1>Pick the path that matches your goal.</h1>
-          <p>Every track uses the same Study → Interact → Practice loop. Switch any time — your progress stays where you left it.</p>
+          <span class="eyebrow">Learning roadmap</span>
+          <h1>Python from Zero — one focused path.</h1>
+          <p>We are starting with the Python learning roadmap only, step by step: Watch the idea in motion, check your intuition, then write real Python in the browser.</p>
         </header>
 
         <section class="tracks-grid" id="tracks-grid" aria-label="Tracks"></section>
 
         <section class="tracks-note">
-          <span data-icon="lock" data-size="16"></span>
+          <span data-icon="code" data-size="16"></span>
           <div>
-            <strong>Premium modules are marked with a lock.</strong>
-            <p>Free tiers stay open: DSA levels 1–8, Python modules 1–4, and the first two modules of every other track. Locked cards open the upgrade view instead of a dead end.</p>
+            <strong>Focused Python rollout.</strong>
+            <p>Modules 1 to 4 are free for everyone. Additional tracks stay paused until the Python experience feels calm and solid.</p>
           </div>
-          <a class="btn btn-ghost btn-sm" href="premium.html">Premium options <span data-icon="arrow-right" data-size="13"></span></a>
+          <a class="btn btn-primary btn-sm" href="roadmap.html">Open Python roadmap <span data-icon="arrow-right" data-size="13"></span></a>
         </section>
       </div>
     </main>
   </div>
-  <script type="module" src="assets/js/pages/tracks.js?v=20261207"></script>
+  <script type="module" src="assets/js/pages/tracks.js?v=20261210"></script>
 </body>
 
 </html>

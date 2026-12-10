@@ -24,6 +24,8 @@ const ICONS = {
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   play: '<path d="M7 4.5v15l13-7.5-13-7.5Z"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
+  volume: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  "volume-off": '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 6 6M22 9l-6 6"/>',
   "step-forward": '<path d="M5 5v14l10-7L5 5ZM19 5v14"/>',
   "step-back": '<path d="M19 5v14L9 12l10-7ZM5 5v14"/>',
   reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
