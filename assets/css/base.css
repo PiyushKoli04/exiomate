@@ -704,6 +704,7 @@ kbd {
   box-shadow: 0 0 0 3px var(--gold-soft);
 }
 
+.icon-btn.mobile-menu-btn,
 .mobile-menu-btn {
   display: none;
 }
@@ -715,6 +716,8 @@ kbd {
 }
 
 @media (min-width: 861px) {
+  .icon-btn.mobile-menu-btn,
+  .mobile-menu-btn,
   .mobile-nav,
   .mobile-nav-backdrop,
   .mobile-tabbar {
@@ -1472,6 +1475,7 @@ kbd {
     display: none;
   }
 
+  .icon-btn.mobile-menu-btn,
   .mobile-menu-btn {
     display: inline-grid;
   }

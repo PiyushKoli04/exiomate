@@ -1,4 +1,4 @@
-import { initAppPage } from "../app.js?v=20261211c";
+import { initAppPage } from "../app.js?v=20261211d";
 import { getProblem } from "../../../data/catalog.js";
 import { activeTrack } from "../track-context.js";
 import {
@@ -7,10 +7,11 @@ import {
   getProfile,
   getPublicProfile,
   saveProfile,
-} from "../../../firebase/firestore.js?v=20261211c";
-import { readGitHubAuth } from "../../../github/api.js?v=20261211c";
-import { syncProfileToGitHub } from "../../../github/sync.js?v=20261211c";
-import { mountPublicDefaultNotice } from "../github-ui.js?v=20261211c";
+} from "../../../firebase/firestore.js?v=20261211d";
+import { readGitHubAuth } from "../../../github/api.js?v=20261211d";
+import { publicProfileLink } from "../../../github/profile-readme.js?v=20261211d";
+import { syncProfileToGitHub } from "../../../github/sync.js?v=20261211d";
+import { mountPublicDefaultNotice } from "../github-ui.js?v=20261211d";
 import { renderHeatmap } from "../heatmap.js";
 import { achievementsMarkup, computeAchievements } from "../achievements.js";
 import {
@@ -313,7 +314,7 @@ function renderProfile(profile, { own = false } = {}) {
                   ${
                     readGitHubAuth()?.token && profile.github?.login && profile.github?.profileRepo
                       ? `<button class="btn btn-primary btn-sm" type="button" data-profile-gh-push>${icon("github", 14)} Push to GitHub</button>
-                         ${profile.github?.pagesUrl ? `<a class="btn btn-ghost btn-sm" href="${escapeHTML(profile.github.pagesUrl)}" target="_blank" rel="noopener">${icon("external", 13)} Static GitHub page</a>` : ""}`
+                         ${profile.github?.pagesStatus === "ready" && profile.github?.pagesUrl ? `<a class="btn btn-ghost btn-sm" href="${escapeHTML(profile.github.pagesUrl)}" target="_blank" rel="noopener">${icon("external", 13)} GitHub Pages mirror</a>` : ""}`
                       : `<a class="btn btn-soft btn-sm" href="github.html">${icon("github", 14)} ${profile.github?.login ? "Finish GitHub setup" : "Push to GitHub"}</a>`
                   }
                 </div>
@@ -455,11 +456,7 @@ function difficultyMarkup(totals, solved) {
 }
 
 function profileShareUrl(profile) {
-  const url = new URL("profile.html", window.location.href);
-  url.search = "";
-  url.hash = "";
-  url.searchParams.set("u", profile.uid);
-  return url.toString();
+  return publicProfileLink(profile, { siteOrigin: window.location.origin });
 }
 
 function wireCopyButtons(shareUrl) {

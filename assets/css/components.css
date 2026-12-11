@@ -143,6 +143,18 @@ body::before {
   transition: background 0.14s var(--ease), color 0.14s var(--ease), transform 0.12s var(--ease);
 }
 
+@media (min-width: 861px) {
+  .icon-btn.mobile-menu-btn {
+    display: none;
+  }
+}
+
+@media (min-width: 761px) {
+  .icon-btn.landing-mobile-btn {
+    display: none;
+  }
+}
+
 .icon-btn:hover,
 .icon-button-circle:hover {
   background: color-mix(in srgb, var(--pill-bg-idle) 70%, var(--surface));
@@ -4017,4 +4029,32 @@ body::before {
   .github-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.gh-endpoint-code {
+  word-break: break-all;
+  color: var(--accent-ink);
+}
+
+.gh-endpoint-domain {
+  color: var(--text-muted);
+}
+
+.gh-endpoint-status {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.gh-endpoint-status.is-ok {
+  color: var(--mint);
+}
+
+.gh-endpoint-status.is-fail {
+  color: var(--danger);
+}
+
+.gh-mirror-row {
+  opacity: 0.92;
 }

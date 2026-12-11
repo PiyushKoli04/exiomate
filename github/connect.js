@@ -1,14 +1,14 @@
-import {
+﻿import {
   GitHubApiError,
   clearGitHubAuth,
   getRepoFile,
   githubRequest,
   readGitHubAuth,
   saveGitHubAuth,
-} from "./api.js?v=20261211c";
+} from "./api.js?v=20261211d";
 
 async function invokeFirebaseGitHubOAuth({ allowPrivateRepos = false, includeWorkflowScope = true } = {}) {
-  const authMod = await import("../firebase/auth.js?v=20261211c");
+  const authMod = await import("../firebase/auth.js?v=20261211d");
   if (typeof authMod.linkOrSignInGitHub === "function") {
     return authMod.linkOrSignInGitHub({ allowPrivateRepos, includeWorkflowScope });
   }

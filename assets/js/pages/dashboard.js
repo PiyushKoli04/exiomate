@@ -1,8 +1,8 @@
-import { initAppPage } from "../app.js?v=20261211c";
+﻿import { initAppPage } from "../app.js?v=20261211d";
 import { getProblem, getProblemsForTopic } from "../../../data/catalog.js";
-import { getProfile, getSolved, getSolvedIds, heatmapCounts, isSolved, streakInfo } from "../../../firebase/firestore.js?v=20261211c";
-import { readGitHubAuth, readGitHubQueue, readLastGitHubUpdate } from "../../../github/api.js?v=20261211c";
-import { resolveProgressRepoName } from "../../../github/sync.js?v=20261211c";
+import { getProfile, getSolved, getSolvedIds, heatmapCounts, isSolved, streakInfo } from "../../../firebase/firestore.js?v=20261211d";
+import { readGitHubAuth, readGitHubQueue, readLastGitHubUpdate } from "../../../github/api.js?v=20261211d";
+import { resolveProgressRepoName } from "../../../github/sync.js?v=20261211d";
 import { renderHeatmap } from "../heatmap.js";
 import {
   getContinueTarget,
@@ -10,7 +10,7 @@ import {
   isTopicLocked,
   lessonStepHref,
   premiumHref,
-} from "../lesson-flow.js?v=20261211c";
+} from "../lesson-flow.js?v=20261211d";
 import { modeCountsMarkup } from "../lesson-ui.js";
 import { modeMeta } from "../lesson-state.js";
 import { activeTrack } from "../track-context.js";

@@ -1,7 +1,7 @@
-import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js?v=20261211c";
-import { getProfile, getSolved, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js?v=20261211c";
-import { hasGitHubAuth, readGitHubQueue } from "../../github/api.js?v=20261211c";
-import { flushGitHubRetryQueue } from "../../github/sync.js?v=20261211c";
+import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js?v=20261211d";
+import { getProfile, getSolved, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js?v=20261211d";
+import { hasGitHubAuth, readGitHubQueue } from "../../github/api.js?v=20261211d";
+import { flushGitHubRetryQueue } from "../../github/sync.js?v=20261211d";
 import { getPublicTracks } from "../../data/catalog.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId, syncActiveTrackFromProfile } from "./track-context.js";
 import { avatarMarkup, escapeHTML, icon, initTheme, toast, wireAvatarFallbacks } from "./utils.js";
@@ -426,6 +426,9 @@ export async function initAppPage({ active = "dashboard", auth = true, skipOnboa
 
       if (auth && canHydrateLocally) {
         let profile = hydrateUserLocal(cachedUser);
+        if (isDemo()) {
+          profile = (await loadUserData(cachedUser)) || profile;
+        }
         const gate = await resolveOnboardingAndTrack(profile, skipOnboarding);
         if (gate.redirected) return null;
         profile = gate.profile;

@@ -1,5 +1,5 @@
-import { initAppPage, refreshAppHeader } from "../app.js?v=20261211c";
-import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js?v=20261211c";
+import { initAppPage, refreshAppHeader } from "../app.js?v=20261211d";
+import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js?v=20261211d";
 import {
   changeUsername,
   exportData,
@@ -7,8 +7,9 @@ import {
   resetProgress,
   saveProfile,
   syncNow,
-} from "../../../firebase/firestore.js?v=20261211c";
-import { mountPublicDefaultNotice } from "../github-ui.js?v=20261211c";
+} from "../../../firebase/firestore.js?v=20261211d";
+import { mountPublicDefaultNotice } from "../github-ui.js?v=20261211d";
+import { publicProfileLink } from "../../../github/profile-readme.js?v=20261211d";
 import {
   $,
   $$,
@@ -216,7 +217,10 @@ function initSettings({ user, profile: bootProfile, demo }) {
     nameInput.value = profile.displayName || "";
     usernameInput.value = profile.username || "";
     bioInput.value = profile.bio || "";
-    shareInput.value = profileShareUrl();
+    const shareHref = profileShareUrl();
+    shareInput.value = shareHref;
+    const viewBtn = $("#settings-view-profile");
+    if (viewBtn) viewBtn.href = shareHref;
     document.title = `Settings — EXIOMATE`;
   }
 
@@ -240,11 +244,7 @@ function initSettings({ user, profile: bootProfile, demo }) {
   }
 
   function profileShareUrl() {
-    const url = new URL("profile.html", window.location.href);
-    url.search = "";
-    url.hash = "";
-    if (profile.uid) url.searchParams.set("u", profile.uid);
-    return url.toString();
+    return publicProfileLink(profile, { siteOrigin: window.location.origin });
   }
 
   function readIdleThreshold() {

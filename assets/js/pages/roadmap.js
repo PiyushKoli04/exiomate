@@ -1,13 +1,13 @@
-import { initAppPage, trackSwitcherMarkup, wireTrackSwitcher } from "../app.js?v=20261211c";
+﻿import { initAppPage, trackSwitcherMarkup, wireTrackSwitcher } from "../app.js?v=20261211d";
 import { getProblemsForTopic, getTopic } from "../../../data/catalog.js";
-import { isSolved } from "../../../firebase/firestore.js?v=20261211c";
+import { isSolved } from "../../../firebase/firestore.js?v=20261211d";
 import {
   getContinueTarget,
   getTrackLessonStates,
   isTopicLocked,
   lessonStepHref,
   premiumHref,
-} from "../lesson-flow.js?v=20261211c";
+} from "../lesson-flow.js?v=20261211d";
 import { activeTrack } from "../track-context.js";
 import { $, $$, escapeHTML, icon } from "../utils.js";
 

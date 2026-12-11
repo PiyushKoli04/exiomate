@@ -1,13 +1,13 @@
 import { getTrack } from "../../data/catalog.js";
-import { getProfile, getSolved, saveProfile } from "../../firebase/firestore.js?v=20261211c";
-import { can as canFeature, getEntitlementSync, requirePremium } from "../../firebase/premium.js?v=20261211c";
+import { ensurePublicUsername, getProfile, getPublicProfile, getSolved, saveProfile } from "../../firebase/firestore.js?v=20261211d";
+import { can as canFeature, getEntitlementSync, requirePremium } from "../../firebase/premium.js?v=20261211d";
 import {
   GitHubApiError,
   readGitHubAuth,
   readGitHubQueue,
   readLastGitHubUpdate,
   recordLastGitHubUpdate,
-} from "../../github/api.js?v=20261211c";
+} from "../../github/api.js?v=20261211d";
 import {
   checkPagesStatus,
   connectGitHubOAuth,
@@ -15,16 +15,16 @@ import {
   createProfileRepo,
   detectProfileRepo,
   disconnectGitHub,
-} from "../../github/connect.js?v=20261211c";
-import { buildProfileSection, publicProfileLink } from "../../github/profile-readme.js?v=20261211c";
-import { renderProfileStatsSvg } from "../../github/render-profile-svg.js?v=20261211c";
+} from "../../github/connect.js?v=20261211d";
+import { buildProfileSection, canonicalPublicProfileLink, publicProfileLink } from "../../github/profile-readme.js?v=20261211d";
+import { renderProfileStatsSvg } from "../../github/render-profile-svg.js?v=20261211d";
 import {
   flushGitHubRetryQueue,
   resolveProgressRepoName,
   syncProfileToGitHub,
-} from "../../github/sync.js?v=20261211c";
+} from "../../github/sync.js?v=20261211d";
 import { activeTrack } from "./track-context.js";
-import { escapeHTML, formatDate, formatRelative, icon, toast, wireAvatarFallbacks } from "./utils.js";
+import { copyText, escapeHTML, formatDate, formatRelative, icon, toast, wireAvatarFallbacks } from "./utils.js";
 
 const PUBLIC_NOTICE_PREFIX = "algoverse:public-notice-seen:";
 
@@ -115,6 +115,7 @@ export function mountGitHubCard(
   let showPatBox = Boolean(demo);
   let editingRepo = false;
   let busyMessage = "";
+  let endpointCheck = null;
 
   const currentTrack = activeTrack();
 
@@ -325,6 +326,8 @@ export function mountGitHubCard(
     const progressRepo = resolveProgressRepoName(profile, currentTrack);
     const trackNames = trackTitleList(profile, currentTrack);
     const publicHref = publicProfileLink(profile, { siteOrigin: window.location.origin });
+    const domainHref = canonicalPublicProfileLink(profile);
+    const isLocalOrigin = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(window.location.origin);
 
     const previewSection = login
       ? buildProfileSection({
@@ -441,14 +444,22 @@ export function mountGitHubCard(
         ? `${formatRelative(meta.lastSyncedAt)} (${formatDate(meta.lastSyncedAt)})`
         : "Not synced yet";
       const pagesHref = meta.pagesUrl || `https://${login.toLowerCase()}.github.io/${repoName}/`;
-      const pagesBadge =
+      const endpointBadge = !profile.public
+        ? '<span class="chip chip-danger">Private</span>'
+        : endpointCheck?.ok === true
+        ? `<span class="chip chip-mint">${escapeHTML(endpointCheck.badge || "Live · HTTP 200")}</span>`
+        : endpointCheck?.ok === false
+        ? `<span class="chip chip-danger">${escapeHTML(endpointCheck.badge || "Check failed")}</span>`
+        : '<span class="chip chip-mint">Public · Active</span>';
+
+      const mirrorBadge =
         meta.pagesStatus === "ready"
-          ? '<span class="chip chip-mint">Pages live</span>'
+          ? '<span class="chip chip-mint">Mirror live</span>'
           : meta.pagesStatus === "building"
-          ? '<span class="chip chip-gold">Pages building</span>'
+          ? '<span class="chip chip-gold">Mirror building</span>'
           : meta.pagesStatus === "needs_workflow_permission"
-          ? '<span class="chip">Manual Pages workflow</span>'
-          : '<span class="chip">Enables on Push</span>';
+          ? '<span class="chip">Manual workflow</span>'
+          : '<span class="chip">Optional</span>';
 
       bodyHtml = `
         <div class="gh-connected-shell">
@@ -513,14 +524,35 @@ export function mountGitHubCard(
             </div>
           </div>
 
-          <div class="settings-row">
+          <div class="settings-row gh-endpoint-row">
             <div class="settings-row-copy">
-              <strong>Static SEO GitHub Page ${pagesBadge}</strong>
-              <span>Workflow renders an indexable HTML portfolio snapshot on <code>gh-pages</code> using GitHub Actions’ built-in token.</span>
+              <strong>Public profile page ${endpointBadge}</strong>
+              <span>Shareable endpoint on your domain: <a class="gh-endpoint-code" href="${escapeHTML(publicHref)}" target="_blank" rel="noopener"><code>${escapeHTML(publicHref)}</code></a>${isLocalOrigin ? `<br /><small class="gh-endpoint-domain">Custom domain URL: <code>${escapeHTML(domainHref)}</code></small>` : ""}</span>
+              ${
+                endpointCheck
+                  ? `<small class="gh-endpoint-status ${endpointCheck.ok ? "is-ok" : "is-fail"}">${escapeHTML(endpointCheck.message)} (${escapeHTML(formatRelative(endpointCheck.checkedAt))})</small>`
+                  : ""
+              }
             </div>
             <div class="settings-row-control gh-pages-controls">
-              <a class="btn btn-soft btn-sm" href="${escapeHTML(pagesHref)}" target="_blank" rel="noopener">View my public page ${icon("external", 12)}</a>
-              <button class="btn btn-ghost btn-sm" type="button" data-gh-check-pages>Check status</button>
+              <a class="btn btn-soft btn-sm" href="${escapeHTML(publicHref)}" target="_blank" rel="noopener">View my public page ${icon("external", 12)}</a>
+              <button class="btn btn-ghost btn-sm" type="button" data-gh-copy-public>${icon("copy", 13)} Copy URL</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-gh-check-public ${busyMessage ? "disabled" : ""}>Check endpoint</button>
+            </div>
+          </div>
+
+          <div class="settings-row gh-mirror-row">
+            <div class="settings-row-copy">
+              <strong>GitHub Pages mirror ${mirrorBadge}</strong>
+              <span>Optional static snapshot built from <code>algoverse-data.json</code> on <code>gh-pages</code>.</span>
+            </div>
+            <div class="settings-row-control gh-pages-controls">
+              ${
+                meta.pagesStatus === "ready"
+                  ? `<a class="btn btn-ghost btn-sm" href="${escapeHTML(pagesHref)}" target="_blank" rel="noopener">Open gh-pages ${icon("external", 12)}</a>`
+                  : ""
+              }
+              <button class="btn btn-ghost btn-sm" type="button" data-gh-check-pages ${busyMessage ? "disabled" : ""}>Check gh-pages</button>
             </div>
           </div>
 
@@ -650,11 +682,76 @@ export function mountGitHubCard(
       );
       render();
     });
+    container.querySelector("[data-gh-copy-public]")?.addEventListener("click", async () => {
+      const ok = await copyText(publicHref);
+      toast(ok ? `Copied ${publicHref}` : "Could not copy URL.", ok ? "success" : "error");
+    });
+    container.querySelector("[data-gh-check-public]")?.addEventListener("click", async () => {
+      busyMessage = "Checking public profile endpoint…";
+      render();
+      try {
+        await ensurePublicUsername().catch(() => "");
+        profile = getProfile() || profile || {};
+        if (typeof onProfileUpdated === "function") onProfileUpdated(profile);
+        const targetHref = publicProfileLink(profile, { siteOrigin: window.location.origin });
+        const checkedAt = new Date().toISOString();
+        if (!profile.public) {
+          endpointCheck = {
+            ok: false,
+            state: "private",
+            badge: "Private",
+            url: targetHref,
+            checkedAt,
+            message: "Profile is set to private — switch Public profile on in Settings to publish this endpoint.",
+          };
+          toast("Profile is private. Make it public in Settings to publish this endpoint.", "warn", 4200);
+          return;
+        }
+        const resp = await fetch(targetHref, { method: "GET", cache: "no-store" });
+        if (!resp.ok) {
+          endpointCheck = {
+            ok: false,
+            state: "http-error",
+            badge: `HTTP ${resp.status}`,
+            url: targetHref,
+            checkedAt,
+            message: `Domain returned HTTP ${resp.status} for ${targetHref}.`,
+          };
+          toast(`Endpoint check failed (HTTP ${resp.status}).`, "error", 4200);
+          return;
+        }
+        const lookupId = profile.username || profile.uid;
+        await getPublicProfile(lookupId, { byUsername: Boolean(profile.username) });
+        endpointCheck = {
+          ok: true,
+          state: "live",
+          badge: `Live · HTTP ${resp.status}`,
+          httpStatus: resp.status,
+          url: targetHref,
+          checkedAt,
+          message: `Verified HTTP ${resp.status} and public profile lookup for @${profile.username || profile.uid}.`,
+        };
+        toast(`Public endpoint is live (HTTP ${resp.status}) at ${targetHref}`, "success", 4200);
+      } catch (err) {
+        endpointCheck = {
+          ok: false,
+          state: "lookup-error",
+          badge: "Unavailable",
+          url: publicHref,
+          checkedAt: new Date().toISOString(),
+          message: err?.message || "Could not verify public profile data yet.",
+        };
+        toast(err?.message || "Public endpoint verification failed.", "error", 4500);
+      } finally {
+        busyMessage = "";
+        render();
+      }
+    });
     container.querySelector("[data-gh-push-now]")?.addEventListener("click", handlePushProfileNow);
     container.querySelector("[data-gh-check-pages]")?.addEventListener("click", async () => {
       const status = await checkPagesStatus(login, repoName).catch(() => null);
       if (!status) {
-        toast("Could not check Pages status yet.", "warn");
+        toast("Could not check GitHub Pages mirror yet.", "warn");
         return;
       }
       const nextStatus =
@@ -662,11 +759,16 @@ export function mountGitHubCard(
           ? "ready"
           : status.pagesEnabled
           ? status.pagesStatus || "building"
-          : "pending";
-      await saveGithubMeta({ pagesUrl: status.pagesUrl, pagesStatus: nextStatus });
+          : "not_deployed";
+      await saveGithubMeta({ pagesUrl: nextStatus === "ready" ? status.pagesUrl : "", pagesStatus: nextStatus });
       toast(
-        nextStatus === "ready" ? "Static GitHub Pages portfolio is live!" : `Pages status: ${nextStatus}`,
-        nextStatus === "ready" ? "success" : "info"
+        nextStatus === "ready"
+          ? `GitHub Pages mirror is live at ${status.pagesUrl}`
+          : nextStatus === "not_deployed"
+          ? "GitHub Pages mirror is not deployed yet on GitHub (your EXIOMATE domain endpoint still works)."
+          : `GitHub Pages mirror status: ${nextStatus}`,
+        nextStatus === "ready" ? "success" : "info",
+        4200
       );
       render();
     });

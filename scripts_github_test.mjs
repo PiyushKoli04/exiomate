@@ -15,13 +15,13 @@ import {
   readGitHubQueue,
   readLastGitHubUpdate,
   saveGitHubAuth,
-} from "./github/api.js?v=20261211c";
+} from "./github/api.js?v=20261211d";
 import {
   connectGitHubWithToken,
   createProfileRepo,
   detectProfileRepo,
   ensureGhPagesBranchAndPages,
-} from "./github/connect.js?v=20261211c";
+} from "./github/connect.js?v=20261211d";
 import {
   ALGOVERSE_END,
   ALGOVERSE_START,
@@ -31,13 +31,15 @@ import {
   buildProfilePageScript,
   buildProfileSection,
   buildProfileWorkflowYml,
+  canonicalPublicProfileLink,
   mergeProfileReadme,
-} from "./github/profile-readme.js?v=20261211c";
+  publicProfileLink,
+} from "./github/profile-readme.js?v=20261211d";
 import {
   computeHeatmapMetrics,
   heatmapLevel,
   renderProfileStatsSvg,
-} from "./github/render-profile-svg.js?v=20261211c";
+} from "./github/render-profile-svg.js?v=20261211d";
 import {
   buildProblemFilePath,
   flushGitHubRetryQueue,
@@ -46,9 +48,9 @@ import {
   markAutoProfileSynced,
   pushSolvedProblem,
   syncProfileToGitHub,
-} from "./github/sync.js?v=20261211c";
-import { isValidCodeSyntax } from "./firebase/premium.js?v=20261211c";
-import { sanitizeGithub } from "./firebase/firestore.js?v=20261211c";
+} from "./github/sync.js?v=20261211d";
+import { isValidCodeSyntax } from "./firebase/premium.js?v=20261211d";
+import { sanitizeGithub } from "./firebase/firestore.js?v=20261211d";
 
 function createMemoryStorage() {
   const map = new Map();
@@ -495,7 +497,10 @@ await test("11. syncProfileToGitHub pushes workflow, build script, enables Pages
     assert.ok(builtHtml.includes('"@type":"ProfilePage"'));
     assert.ok(builtHtml.includes('"@type":"Person"'));
     assert.ok(builtHtml.includes("Hello World"));
-    assert.ok(builtHtml.includes('href="https://exiomate.syntaxsyndicate.co.in/profile.html?u=u1"'));
+    assert.ok(builtHtml.includes('href="https://exiomate.syntaxsyndicate.co.in/profile.html?user=ada-dev"'));
+    assert.equal(publicProfileLink({ uid: "u1", username: "ada-dev" }), "https://exiomate.syntaxsyndicate.co.in/profile.html?user=ada-dev");
+    assert.equal(publicProfileLink({ uid: "u1" }), "https://exiomate.syntaxsyndicate.co.in/profile.html?u=u1");
+    assert.equal(canonicalPublicProfileLink({ uid: "u1", username: "ada-dev" }), "https://exiomate.syntaxsyndicate.co.in/profile.html?user=ada-dev");
     assert.ok(fs.existsSync(path.join(tmpDir, "dist/algoverse-stats.svg")));
     assert.ok(fs.existsSync(path.join(tmpDir, "dist/.nojekyll")));
   } finally {

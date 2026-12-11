@@ -1,4 +1,4 @@
-import { computeHeatmapMetrics } from "./render-profile-svg.js?v=20261211c";
+import { computeHeatmapMetrics } from "./render-profile-svg.js?v=20261211d";
 
 export const ALGOVERSE_START = "<!-- ALGOVERSE:START -->";
 export const ALGOVERSE_END = "<!-- ALGOVERSE:END -->";
@@ -23,15 +23,22 @@ function escapeHtmlAttr(value) {
     .replace(/>/g, "&gt;");
 }
 
-export function normalizeSiteOrigin(siteOrigin = "https://exiomate.syntaxsyndicate.co.in") {
-  return String(siteOrigin || "https://exiomate.syntaxsyndicate.co.in").replace(/\/+$/, "");
+export const CANONICAL_SITE_ORIGIN = "https://exiomate.syntaxsyndicate.co.in";
+
+export function normalizeSiteOrigin(siteOrigin = CANONICAL_SITE_ORIGIN) {
+  return String(siteOrigin || CANONICAL_SITE_ORIGIN).replace(/\/+$/, "");
 }
 
 export function publicProfileLink(profile = {}, { siteOrigin = "" } = {}) {
-  const origin = normalizeSiteOrigin(siteOrigin);
+  const origin = normalizeSiteOrigin(siteOrigin || CANONICAL_SITE_ORIGIN);
+  const username = String(profile?.username || "").trim();
+  if (username) return `${origin}/profile.html?user=${encodeURIComponent(username)}`;
   if (profile?.uid) return `${origin}/profile.html?u=${encodeURIComponent(profile.uid)}`;
-  if (profile?.username) return `${origin}/profile.html?user=${encodeURIComponent(profile.username)}`;
   return `${origin}/profile.html`;
+}
+
+export function canonicalPublicProfileLink(profile = {}) {
+  return publicProfileLink(profile, { siteOrigin: CANONICAL_SITE_ORIGIN });
 }
 
 export function buildProfileSection({

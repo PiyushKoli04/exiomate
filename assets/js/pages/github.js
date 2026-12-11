@@ -1,14 +1,15 @@
 import { getPublicTracks } from "../../../data/catalog.js";
-import { getProfile, saveProfile } from "../../../firebase/firestore.js?v=20261211c";
-import { getEntitlement } from "../../../firebase/premium.js?v=20261211c";
+import { getProfile, saveProfile } from "../../../firebase/firestore.js?v=20261211d";
+import { getEntitlement } from "../../../firebase/premium.js?v=20261211d";
 import {
   readGitHubAuth,
   readGitHubQueue,
   readLastGitHubUpdate,
-} from "../../../github/api.js?v=20261211c";
-import { resolveProgressRepoName } from "../../../github/sync.js?v=20261211c";
-import { initAppPage } from "../app.js?v=20261211c";
-import { mountGitHubCard } from "../github-ui.js?v=20261211c";
+} from "../../../github/api.js?v=20261211d";
+import { resolveProgressRepoName } from "../../../github/sync.js?v=20261211d";
+import { publicProfileLink } from "../../../github/profile-readme.js?v=20261211d";
+import { initAppPage } from "../app.js?v=20261211d";
+import { mountGitHubCard } from "../github-ui.js?v=20261211d";
 import { activeTrack } from "../track-context.js";
 import { $, escapeHTML, formatDate, formatRelative, icon, toast } from "../utils.js";
 
@@ -29,6 +30,10 @@ function initGitHubPage({ profile: bootProfile, demo }) {
 
   const paintSidebar = () => {
     profile = getProfile() || profile || {};
+    const viewProfileBtn = $("#gh-view-profile-btn");
+    if (viewProfileBtn) {
+      viewProfileBtn.href = publicProfileLink(profile, { siteOrigin: window.location.origin });
+    }
     const auth = readGitHubAuth();
     const meta = profile?.github || {};
     const login = auth?.login || meta.login || "";

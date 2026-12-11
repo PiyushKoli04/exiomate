@@ -1,13 +1,13 @@
-import { initAppPage, refreshAppHeader } from "../app.js?v=20261211c";
+import { initAppPage, refreshAppHeader } from "../app.js?v=20261211d";
 import { getProblem, getProblemNeighbours, getTopic } from "../../../data/catalog.js";
 import { getApproach } from "../../../data/approaches.js";
 import { lessonWatch } from "../../../data/lessons.js";
 import { mountApproachPlayer } from "../approach-player.js";
 import { createWatchPlayer } from "../watch-player.js";
-import { getProfile, getSolved, isSolved, recordAttempt, recordHintUsage, recordSolve, saveProfile, streakInfo } from "../../../firebase/firestore.js?v=20261211c";
-import { can as canFeature } from "../../../firebase/premium.js?v=20261211c";
-import { readGitHubAuth } from "../../../github/api.js?v=20261211c";
-import { handleAutoPushAfterSolve, pushSolvedProblem } from "../../../github/sync.js?v=20261211c";
+import { getProfile, getSolved, isSolved, recordAttempt, recordHintUsage, recordSolve, saveProfile, streakInfo } from "../../../firebase/firestore.js?v=20261211d";
+import { can as canFeature } from "../../../firebase/premium.js?v=20261211d";
+import { readGitHubAuth } from "../../../github/api.js?v=20261211d";
+import { handleAutoPushAfterSolve, pushSolvedProblem } from "../../../github/sync.js?v=20261211d";
 import { deepEqual, executePython, unorderedEqual } from "../../../core/interpreter.js";
 import { ExecutionSession } from "../../../core/execution-manager.js";
 import { ENGINE_INFO, resolveEngineName } from "../../../engines/index.js";
@@ -24,7 +24,7 @@ import {
   nextTopic,
   premiumHref,
   saveLessonCurrent,
-} from "../lesson-flow.js?v=20261211c";
+} from "../lesson-flow.js?v=20261211d";
 import { modeBadge } from "../lesson-ui.js";
 import { activeTrack } from "../track-context.js";
 import {
@@ -176,6 +176,66 @@ function initPractice() {
   });
   const challengeStarter = (item) => item?.starter?.python || item?.starterCode?.python || (typeof item?.starter === "string" ? item.starter : "") || "";
   const challengeDraftKey = (item) => `algoverse:draft:${problem.id}${item?.id && item.id !== problem.id ? `:similar` : ""}`;
+  const challengeSignature = (item) => `${item?.functionName || "__script__"}::${item?.compareMode || "deep"}::${challengeStarter(item).trim()}`;
+  const isLegacyMismatchedDraft = (saved, item) => {
+    const code = String(saved || "");
+    if (!code.trim()) return false;
+    const isScript = !item?.functionName || item?.compareMode === "stdout";
+    if (isScript) {
+      if (/^\s*def\s+welcome_coder\s*\(/m.test(code)) return true;
+      if (/^\s*def\s+\w+\s*\(/m.test(code) && (/# Write your solution here\./i.test(code) || /\n\s*pass\s*$/m.test(code) || /Welcome to Python,\s*\{name\}/i.test(code))) {
+        return true;
+      }
+      return false;
+    }
+    const hasSomeDef = code.match(/^\s*def\s+([a-zA-Z_]\w*)\s*\(/m);
+    if (hasSomeDef && hasSomeDef[1] !== item.functionName && /# Write your solution here\./i.test(code)) {
+      return true;
+    }
+    return false;
+  };
+  const readValidDraft = (key, item) => {
+    try {
+      const saved = localStorage.getItem(key);
+      if (!saved) return null;
+      const expectedSig = challengeSignature(item);
+      const savedSig = localStorage.getItem(`${key}:sig`);
+      if (savedSig && savedSig !== expectedSig) {
+        localStorage.removeItem(key);
+        localStorage.removeItem(`${key}:sig`);
+        return null;
+      }
+      if (!savedSig && isLegacyMismatchedDraft(saved, item)) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      if (!savedSig) localStorage.setItem(`${key}:sig`, expectedSig);
+      return saved;
+    } catch {
+      return null;
+    }
+  };
+  const writeValidDraft = (key, item, value) => {
+    try {
+      if (String(value || "").trim()) {
+        localStorage.setItem(key, value);
+        localStorage.setItem(`${key}:sig`, challengeSignature(item));
+      } else {
+        localStorage.removeItem(key);
+        localStorage.removeItem(`${key}:sig`);
+      }
+    } catch {
+      /* storage can be unavailable */
+    }
+  };
+  const clearDraftStorage = (key) => {
+    try {
+      localStorage.removeItem(key);
+      localStorage.removeItem(`${key}:sig`);
+    } catch {
+      /* ignore */
+    }
+  };
   const isSimilarSolved = () => {
     try {
       const map = JSON.parse(localStorage.getItem("exiomate:similar-solved") || "{}");
@@ -390,12 +450,7 @@ function initPractice() {
     renderHints();
     renderPracticeBar();
     if (editor) {
-      let saved = null;
-      try {
-        saved = localStorage.getItem(draftKey);
-      } catch {
-        saved = null;
-      }
+      const saved = readValidDraft(draftKey, item);
       editor.setValue(saved || starter);
       editor.setSuggestionContext?.(buildSuggestionCtx(item));
       editor.highlightLine(0);
@@ -545,21 +600,11 @@ function initPractice() {
     toggleRunButtons(true);
     const host = $("#practice-editor");
     host.innerHTML = '<div class="editor-fallback-note">Loading the editor…</div>';
-    const savedDraft = (() => {
-      try {
-        return localStorage.getItem(draftKey);
-      } catch {
-        return null;
-      }
-    })();
+    const currentItem = activeChallenge();
+    const savedDraft = readValidDraft(draftKey, currentItem);
 
     const saveDraft = debounce((value) => {
-      try {
-        if (value.trim()) localStorage.setItem(draftKey, value);
-        else localStorage.removeItem(draftKey);
-      } catch {
-        /* storage can be unavailable */
-      }
+      writeValidDraft(draftKey, activeChallenge(), value);
       setEditorStatus("Draft saved locally", "mint");
     }, 500);
 
@@ -1662,11 +1707,7 @@ function initPractice() {
       });
       if (!ok) return;
       editor.setValue(starter);
-      try {
-        localStorage.removeItem(draftKey);
-      } catch {
-        /* ignore */
-      }
+      clearDraftStorage(draftKey);
       session.reset();
       lastResult = null;
       $("#test-summary").innerHTML = "";

@@ -1,4 +1,4 @@
-import { initAppPage } from "../app.js?v=20261211c";
+﻿import { initAppPage } from "../app.js?v=20261211d";
 import { getProblem } from "../../../data/catalog.js";
 import { getApproach } from "../../../data/approaches.js";
 import { lessonChecks, lessonWatch } from "../../../data/lessons.js";
@@ -12,7 +12,7 @@ import {
   nextTopic,
   premiumHref,
   saveLessonCurrent,
-} from "../lesson-flow.js?v=20261211c";
+} from "../lesson-flow.js?v=20261211d";
 import { activeTrack } from "../track-context.js";
 import { $, escapeHTML, getParam, icon, plural, toast } from "../utils.js";
 

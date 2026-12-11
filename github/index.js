@@ -21,7 +21,7 @@ export {
   sanitizeGitHubUpdate,
   recordLastGitHubUpdate,
   readLastGitHubUpdate,
-} from "./api.js?v=20261211c";
+} from "./api.js?v=20261211d";
 
 export {
   connectGitHubOAuth,
@@ -32,13 +32,13 @@ export {
   createProfileRepo,
   ensureGhPagesBranchAndPages,
   checkPagesStatus,
-} from "./connect.js?v=20261211c";
+} from "./connect.js?v=20261211d";
 
 export {
   renderProfileStatsSvg,
   computeHeatmapMetrics,
   heatmapLevel,
-} from "./render-profile-svg.js?v=20261211c";
+} from "./render-profile-svg.js?v=20261211d";
 
 export {
   ALGOVERSE_START,
@@ -47,13 +47,15 @@ export {
   PROFILE_DATA_PATH,
   PROFILE_WORKFLOW_PATH,
   PROFILE_BUILD_SCRIPT_PATH,
+  CANONICAL_SITE_ORIGIN,
   publicProfileLink,
+  canonicalPublicProfileLink,
   buildProfileSection,
   mergeProfileReadme,
   buildProfileDataJson,
   buildProfileWorkflowYml,
   buildProfilePageScript,
-} from "./profile-readme.js?v=20261211c";
+} from "./profile-readme.js?v=20261211d";
 
 export {
   AUTO_PROFILE_DEBOUNCE_MS,
@@ -68,5 +70,5 @@ export {
   shouldAutoSyncProfile,
   markAutoProfileSynced,
   handleAutoPushAfterSolve,
-} from "./sync.js?v=20261211c";
+} from "./sync.js?v=20261211d";
 

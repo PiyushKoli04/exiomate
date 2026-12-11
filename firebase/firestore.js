@@ -1,5 +1,5 @@
-import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js?v=20261211c";
-import { loadFirebase } from "./auth.js?v=20261211c";
+import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js?v=20261211d";
+import { loadFirebase } from "./auth.js?v=20261211d";
 import { getTrack } from "../data/catalog.js";
 
 const STORE_PREFIX = "algoverse:store:";
@@ -533,11 +533,17 @@ async function reserveUsername(username) {
   }
 }
 
-async function ensureUsername() {
+async function ensureUsername({ verifyRegistry = false } = {}) {
   if (!active.user || !active.store) return;
   const profile = active.store.profile;
-  let candidate = profile.username || baseUsername(active.user);
-  let changed = !profile.username;
+  if (profile.username) {
+    if (verifyRegistry) {
+      await reserveUsername(String(profile.username).trim().toLowerCase());
+    }
+    return profile.username;
+  }
+  let candidate = baseUsername(active.user);
+  let changed = true;
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
     let available = true;
@@ -553,15 +559,19 @@ async function ensureUsername() {
     changed = true;
   }
 
-  if (!profile.username || profile.username !== candidate) {
-    profile.username = candidate;
-    changed = true;
-    queueProfile();
-  }
+  profile.username = candidate;
+  queueProfile();
   if (changed) {
     await reserveUsername(candidate);
     persistStore();
   }
+  return profile.username;
+}
+
+export async function ensurePublicUsername() {
+  if (!active.store?.profile) return "";
+  await ensureUsername({ verifyRegistry: true });
+  return active.store.profile.username || "";
 }
 
 async function mergeRemote() {

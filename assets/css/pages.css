@@ -46,6 +46,7 @@
   margin-left: auto;
 }
 
+.icon-btn.landing-mobile-btn,
 .landing-mobile-btn {
   display: none;
 }
@@ -1307,6 +1308,7 @@
     display: none;
   }
 
+  .icon-btn.landing-mobile-btn,
   .landing-mobile-btn {
     display: inline-grid;
   }
@@ -1507,6 +1509,8 @@
 }
 
 @media (min-width: 761px) {
+  .icon-btn.landing-mobile-btn,
+  .landing-mobile-btn,
   .landing-drawer,
   .landing-backdrop {
     display: none !important;

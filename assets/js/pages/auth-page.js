@@ -1,4 +1,4 @@
-import {
+﻿import {
   completeGoogleRedirect,
   getCurrentUser,
   isDemo,
@@ -6,7 +6,7 @@ import {
   signIn,
   signInWithGoogle,
   signUp,
-} from "../../../firebase/auth.js?v=20261211c";
+} from "../../../firebase/auth.js?v=20261211d";
 import { $, $$, getParam, icon, initTheme, toast } from "../utils.js";
 
 initTheme();
