@@ -1,12 +1,121 @@
 export const APPROACHES = {
+  "py-intro-welcome": {
+    headline: "Your first line of Python: Hello, World!",
+    question: 'Write 1 line of Python that prints "Hello, World!" on the screen.',
+    sampleIn: "(no input needed)",
+    sampleOut: "Hello, World!",
+    analogy: "Think of print(...) as a megaphone — Python reads the words inside quotes and prints them onto the screen.",
+    voiceIntro: "Welcome to your first Python program! Wrap your words in quotes inside print to display them on screen.",
+    steps: [
+      { kicker: "1 · What to do", text: "We want the exact words Hello, World! to appear on the output screen.", voice: "First, look at the goal: show Hello World on the output screen." },
+      { kicker: "2 · Wrap words in quotes", text: 'Always wrap plain text inside double quotes like "Hello, World!" so Python keeps it as text.', voice: "Next, put double quotes around Hello World so Python knows it is plain text." },
+      { kicker: "3 · Complete 1-line code", text: 'Type print("Hello, World!") and run it — no def, no return needed!', voice: "Just run print Hello World and it prints immediately." },
+    ],
+    codeLines: [
+      { text: 'print("Hello, World!")', at: 0.15, note: 'Prints Hello, World! directly onto the screen.', vars: { screen: "Hello, World!" } },
+    ],
+    visual: {
+      type: "story-screen",
+      lines: [
+        { code: 'print("Hello, World!")', out: "Hello, World!" },
+      ],
+      code: 'print("Hello, World!")',
+    },
+  },
+  "py-intro-two-lines": {
+    headline: "How Python prints one line below another",
+    question: 'Write two print() lines so Python displays Line 1 first and Line 2 right below it.',
+    sampleIn: "(no input)",
+    sampleOut: "Line 1  ->  Line 2",
+    analogy: "Python runs lines from top to bottom. Every print() shows its text and automatically moves the cursor down to start a new line.",
+    voiceIntro: "Python runs line 1 first, then drops down to the next line for line 2. Watch each print statement land on its own row!",
+    steps: [
+      { kicker: "1 · Print first row", text: 'Write print("Line 1") on line 1 — Python shows Line 1 and moves the cursor down.', voice: "First, write print Line 1 on line one. Python automatically drops the cursor down afterward." },
+      { kicker: "2 · Print second row", text: 'Write print("Line 2") directly below — it prints cleanly on the next row.', voice: "On line two, write print Line 2. Because line one finished cleanly, Line 2 appears right underneath." },
+      { kicker: "3 · Real screen result", text: "Each print() ends with a line break, so you get Line 1 above Line 2!", voice: "Together you get Line 1 cleanly on row one and Line 2 cleanly on row two." },
+    ],
+    codeLines: [
+      { text: 'print("Line 1")', at: 0.2, note: "Line 1 prints Line 1 and steps cursor to the next row.", vars: { line: "1", screen: "Line 1" } },
+      { text: 'print("Line 2")', at: 0.56, note: "Line 2 prints Line 2 right below Line 1.", vars: { line: "2", row_1: "Line 1", row_2: "Line 2" } },
+    ],
+    visual: {
+      type: "story-screen",
+      lines: [
+        { code: 'print("Line 1")', out: "Line 1" },
+        { code: 'print("Line 2")', out: "Line 2" },
+      ],
+      code: 'print("Line 1")  |  print("Line 2")',
+    },
+  },
+  "py-intro-comment-print": {
+    headline: "How # comments are skipped cleanly",
+    question: 'Write a # comment on line 1, then print "Python is fun!" on line 2.',
+    sampleIn: "# comment + print",
+    sampleOut: "Python is fun!",
+    analogy: "Anything after # is a sticky note for humans — Python skips right over line 1 and runs only print() on line 2.",
+    voiceIntro: "Watch Python read line by line: line 1 starts with a hash note so Python hops straight over it to line 2!",
+    steps: [
+      { kicker: "1 · Sticky note for humans", text: "Start line 1 with # Greeting message. Python skips the whole comment line.", voice: "Put a hash sign at the start of line one so humans can read your note while Python skips it." },
+      { kicker: "2 · Run line 2", text: 'On line 2 write print("Python is fun!") to display your message.', voice: "Next, on line two, print Python is fun on the screen." },
+      { kicker: "3 · Clean screen output", text: "Only Python is fun! prints — comments never show up on screen.", voice: "Only line two appears on screen while your comment stays neatly in code." },
+    ],
+    codeLines: [
+      { text: "# Greeting message", at: 0.16, note: "Human note — Python skips lines starting with #." },
+      { text: 'print("Python is fun!")', at: 0.54, note: "Python runs line 2 and shows the text.", vars: { screen: "Python is fun!" } },
+    ],
+    visual: {
+      type: "story-screen",
+      lines: [
+        { code: "# Greeting message", skipped: true },
+        { code: 'print("Python is fun!")', out: "Python is fun!" },
+      ],
+      code: '# note (skip) -> print("Python is fun!")',
+    },
+  },
+  "py-intro-step-total": {
+    headline: "How indentation controls an if step",
+    question: "Double score into total; if apply_bonus is True add 5, then return total.",
+    sampleIn: "score=10, bonus=True",
+    sampleOut: "25",
+    analogy: "Think of indented lines under if as standing inside a fenced room — Python only steps inside when the door test is True.",
+    voiceIntro: "Double the score first, then check whether the bonus door is open before adding five.",
+    steps: [
+      { kicker: "1 · Multiply score first", text: "Compute total = score * 2 and store 20 inside total.", voice: "First calculate total as score times two." },
+      { kicker: "2 · Indented bonus check", text: "Inside if apply_bonus: indent 4 spaces and add 5 to total.", voice: "Next, check if apply bonus is true. Notice total plus five is indented four spaces." },
+      { kicker: "3 · Always return total", text: "Step back out (aligned with total =) and return total.", voice: "Finally, unindent and return total cleanly." },
+    ],
+    codeLines: [
+      { text: "def step_total(score, apply_bonus):", at: 0.08, note: "Receive score (10) and apply_bonus (True).", vars: { score: 10, apply_bonus: "True" } },
+      { text: "    total = score * 2", at: 0.30, note: "Multiply 10 * 2 -> store 20 inside total.", vars: { score: 10, total: 20 } },
+      { text: "    if apply_bonus:", at: 0.52, note: "apply_bonus is True, so step into the indented block.", vars: { total: 20, apply_bonus: "True" } },
+      { text: "        total = total + 5", at: 0.72, note: "Add 5 bonus points: total becomes 25.", vars: { total: 25 } },
+      { text: "    return total", at: 0.88, note: "Send finished answer 25 back cleanly.", vars: { return: 25 } },
+    ],
+    visual: {
+      type: "story-carton",
+      varName: "total",
+      firstValue: "20",
+      deltaLabel: "+ 5 (if True)",
+      secondValue: "25",
+      code: "total = 20 -> if True: +5 -> 25",
+    },
+  },
   "py-double-score": {
     headline: "How to approach Double the Score",
+    question: "Save points * 2 inside a variable named doubled and return it.",
+    sampleIn: "points = 10",
+    sampleOut: "20",
     analogy: "Put points * 2 into a labelled variable carton and return what sits inside.",
     voiceIntro: "Before touching loops or conditions, practice putting a calculated value inside one labelled carton.",
     steps: [
       { kicker: "1 · Multiply input", text: "Calculate points * 2 using your parameter name directly.", voice: "First, multiply points by two right on the right side of equals." },
       { kicker: "2 · Name your carton", text: "Store the product cleanly inside doubled = points * 2.", voice: "Next, store that value inside a clear variable called doubled." },
       { kicker: "3 · Return value", text: "Hand doubled back cleanly at the end of the function.", voice: "Finally, return doubled so your function sends back the result." },
+    ],
+    codeLines: [
+      { text: "def double_score(points):", at: 0.12, note: "Start the function with input points = 10.", vars: { points: 10 } },
+      { text: "    doubled = points * 2", at: 0.45, note: "Multiply 10 * 2 and store 20 in doubled.", vars: { points: 10, doubled: 20 } },
+      { text: "    return doubled", at: 0.80, note: "Hand back 20 as the final answer.", vars: { return: 20 } },
     ],
     visual: {
       type: "story-machine",
@@ -336,35 +445,91 @@ const APPROACH_ALIASES = {
   "py-clean-title-tag": "py-tidy-name",
 };
 
+function inferRuleLabel(problem) {
+  const sol = String(problem?.solution || "");
+  if (sol.includes("print(") && !problem?.functionName) return 'print("...")';
+  if (sol.includes(" // ") && sol.includes(" % ")) return "// and %";
+  if (sol.includes(".isdigit()")) return "isdigit -> int";
+  if (sol.includes("type(")) return "type(value)";
+  if (sol.includes("a, b = b, a")) return "swap a, b";
+  if (sol.includes(".get(")) return "dict.get()";
+  if (sol.includes(".split(")) return ".split()";
+  if (sol.includes(".strip(")) return ".strip()";
+  if (sol.includes("set(")) return "set ops";
+  if (sol.includes("if ")) return "if -> rule";
+  if (sol.includes("for ")) return "for -> repeat";
+  const fn = problem?.functionName || "";
+  if (fn.includes("double")) return "x * 2";
+  if (fn.includes("triple")) return "x * 3";
+  return "apply rule";
+}
+
 export function getApproach(problemId, problem = null) {
   const key = APPROACH_ALIASES[problemId] || problemId;
-  if (APPROACHES[key]) return APPROACHES[key];
+  const base = APPROACHES[key] || null;
+  if (base) {
+    if (!problem) return base;
+    const rawPrompt = Array.isArray(problem.prompt) ? problem.prompt[0] : problem.prompt;
+    const ex = problem.examples?.[0];
+    return {
+      ...base,
+      question: base.question || rawPrompt || problem.title,
+      sampleIn: base.sampleIn ?? ex?.input ?? "",
+      sampleOut: base.sampleOut ?? ex?.output ?? "",
+    };
+  }
   if (!problem) return null;
-  const fnName = problem.functionName || "solve";
+  const isScript = !problem.functionName || problem.compareMode === "stdout";
+  const fnName = problem.functionName || "print";
   const hints = Array.isArray(problem.hints) ? problem.hints : [];
-  const step1Text = hints[0]?.body || "Read the input format and expected return value first.";
-  const step2Text = hints[1]?.body || "Pick the simplest Python construct (condition, loop, dict, or helper) for the rule.";
-  const step3Text = hints[2]?.code || (Array.isArray(problem.rules) && problem.rules[0]) || "Handle empty or edge inputs before returning cleanly.";
-  const sampleIn = problem.examples?.[0]?.input ? String(problem.examples[0].input).slice(0, 14) : "input";
-  const sampleOut = problem.examples?.[0]?.output ? String(problem.examples[0].output).slice(0, 14) : "output";
+  const rawPrompt = Array.isArray(problem.prompt) ? problem.prompt[0] : problem.prompt;
+  const step1Text = rawPrompt || hints[0]?.body || "Read what goes in and what answer should come out.";
+  const step2Text = hints[1]?.body || hints[0]?.body || "Use the exact pattern shown on screen.";
+  const firstRule = Array.isArray(problem.rules) && problem.rules[0] ? problem.rules[0] : "Check your answer and return or print it clearly.";
+  const step3Text = hints[2]?.body && !hints[2].body.includes("without worrying") ? hints[2].body : firstRule;
+  const sampleIn = problem.examples?.[0]?.input ? String(problem.examples[0].input).slice(0, 18) : "(run script)";
+  const sampleOut = problem.examples?.[0]?.output ? String(problem.examples[0].output).slice(0, 22) : "output";
+  const ruleLabel = inferRuleLabel(problem);
+
+  const solLines = String(problem.solution || 'print("Hello, World!")')
+    .split("\n")
+    .filter((l) => l.trim())
+    .slice(0, 3);
+  const outLines = String(problem.tests?.[0]?.expected ?? sampleOut).split("\n");
+  let outCursor = 0;
 
   return {
-    headline: `How to approach ${problem.title}`,
-    analogy: step1Text,
-    voiceIntro: `Break ${problem.title} into three calm steps: understand inputs, apply the core Python pattern, and return cleanly.`,
+    headline: `How to solve ${problem.title}`,
+    question: rawPrompt || problem.title,
+    sampleIn,
+    sampleOut,
+    analogy: hints[0]?.body || rawPrompt || "",
+    voiceIntro: `First look at the question and sample output for ${problem.title}. Watch how each line of code solves it step by step.`,
     steps: [
-      { kicker: "1 · Spot the input & goal", text: step1Text, voice: step1Text },
-      { kicker: "2 · Apply core rule", text: step2Text, voice: step2Text },
-      { kicker: "3 · Handle edges & return", text: step3Text, voice: "Check boundary or empty cases first, then return your clean result." },
+      { kicker: "1 · Question & Input", text: step1Text, voice: step1Text },
+      { kicker: "2 · Follow the Idea", text: step2Text, voice: step2Text },
+      { kicker: "3 · How the Code Works", text: step3Text, voice: step3Text },
     ],
-    visual: {
-      type: "story-machine",
-      fnName,
-      inputVal: sampleIn,
-      ruleText: problem.difficulty || "solve",
-      outputVal: sampleOut,
-      code: `def ${fnName}(...):`,
-    },
+    visual: isScript
+      ? {
+          type: "story-screen",
+          lines: solLines.map((line) => {
+            const trimmed = line.trim();
+            const isComment = trimmed.startsWith("#");
+            const prints = trimmed.includes("print(");
+            const lineOut = isComment ? "" : prints ? outLines[outCursor++] ?? outLines[0] ?? "" : "";
+            return { code: trimmed, out: lineOut, skipped: isComment };
+          }),
+          code: solLines.join(" | "),
+        }
+      : {
+          type: "story-machine",
+          fnName,
+          inputVal: sampleIn,
+          ruleText: ruleLabel,
+          outputVal: sampleOut,
+          code: `def ${fnName}(...):`,
+        },
   };
 }
 

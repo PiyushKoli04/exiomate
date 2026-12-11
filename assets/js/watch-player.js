@@ -1,6 +1,6 @@
 import { escapeHTML, icon } from "./utils.js";
 import { isStoryVisual, mountStoryScene } from "./story-scenes.js";
-import { buildWeightedCues, createSyncedNarrator, isVoiceMuted, setVoiceMuted, splitNarrationPhrases, stopSpeech } from "./voice.js";
+import { alignCodeLinesToCues, buildTeacherCues, createSyncedNarrator, isVoiceMuted, setVoiceMuted, stopSpeech, warmVoiceEngine } from "./voice.js";
 
 const VISUAL_LABELS = {
   array: "Array",
@@ -18,18 +18,33 @@ const VISUAL_LABELS = {
   trace: "Live Python trace",
 };
 
-export function createWatchPlayer({ container, lesson, topic, initialScene = 0, onComplete, onContinue, onSkip } = {}) {
+function pickTopicTip(topic, lesson, firstScene) {
+  const candidates = [
+    topic?.tagline,
+    Array.isArray(topic?.keyPoints) ? topic.keyPoints[0] : "",
+    topic?.summary,
+    firstScene?.heading,
+    lesson?.title,
+  ];
+  for (const raw of candidates) {
+    const clean = String(raw || "").replace(/`([^`]+)`/g, "$1").trim();
+    if (clean) return clean;
+  }
+  return "Watch how each visual step connects directly to the code on the right.";
+}
+
+export function createWatchPlayer({ container, lesson, topic, initialScene = 0, loaderMs = null, onComplete, onContinue, onSkip } = {}) {
   if (!container || !lesson?.scenes?.length) return null;
 
-  const SPEAK_RATE = 0.96;
-  const scenes = lesson.scenes.map((scene) => {
+  const SPEAK_RATE = 0.97;
+  const scenes = lesson.scenes.map((scene, idx) => {
     const caption = String(scene.caption || scene.narration || "");
-    const phrases = splitNarrationPhrases(scene.narration || caption);
-    const captionChunks = splitNarrationPhrases(caption);
-    const cues = buildWeightedCues(
-      phrases.map((spoken, idx) => ({ text: captionChunks[idx] || spoken, spoken })),
-      SPEAK_RATE
-    );
+    const cues = buildTeacherCues(scene, {
+      sceneIndex: idx,
+      totalScenes: lesson.scenes.length,
+      rate: SPEAK_RATE,
+    });
+    const captionChunks = cues.map((c) => c.text);
     const estDuration = Math.max(7, Math.round(cues.reduce((s, c) => s + c.estSec, 0) + 0.6));
     return {
       ...scene,
@@ -54,26 +69,43 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
   let targetFrac = 0;
   let displayFrac = 0;
   let activeCaptionIdx = 0;
-  let activeCodeIdx = -1;
-  let codeRowEls = [];
-  let codeStatusEl = null;
-  let codeFootEl = null;
-  let codeNoteEl = null;
-  let codeVarsEl = null;
+  let codeCtrl = null;
   let settling = false;
   let settleClock = 0;
   let elapsed = 0;
-  let playing = true;
+  let playing = false;
+  let loaderDone = false;
+  let loaderTimer = null;
   let muted = isVoiceMuted();
   let captionsOn = true;
   let completed = false;
   let raf = null;
   let lastFrame = 0;
   let destroyed = false;
+  const tipText = pickTopicTip(topic, lesson, scenes[0]);
+  const levelLabel = topic?.level ? `Level ${String(topic.level).padStart(2, "0")}` : "Visual lesson";
 
   container.innerHTML = `
     <div class="x-watch">
       <div class="x-watch-stage">
+        <div class="x-watch-loader" data-watch-loader role="status" aria-live="polite">
+          <div class="x-watch-loader-card">
+            <div class="x-watch-loader-brand">
+              <img src="assets/images/icon-192.png" alt="" width="38" height="38" />
+              <span>${escapeHTML(levelLabel)} · Preparing your lesson</span>
+            </div>
+            <h2 class="x-watch-loader-title">${escapeHTML(topic?.title || lesson.title)}</h2>
+            <div class="x-watch-loader-tip">
+              <span class="x-watch-loader-tip-tag">Quick tip</span>
+              <p>${escapeHTML(tipText)}</p>
+            </div>
+            <div class="x-watch-loader-bar" aria-hidden="true"><i></i></div>
+            <div class="x-watch-loader-foot">
+              <span>Warming up teacher guide &amp; animation…</span>
+              <button class="x-watch-chip" type="button" data-watch-start-now>Start now ${icon("arrow-right", 12)}</button>
+            </div>
+          </div>
+        </div>
         <div class="x-watch-bg" aria-hidden="true">
           <span class="x-watch-orb x-watch-orb-a"></span>
           <span class="x-watch-orb x-watch-orb-b"></span>
@@ -133,6 +165,7 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
     mute: container.querySelector("[data-watch-mute]"),
     continue: container.querySelector("[data-watch-continue]"),
     captionToggle: container.querySelector("[data-watch-captions]"),
+    loader: container.querySelector("[data-watch-loader]"),
   };
 
   const segments = Array.from(container.querySelectorAll(".x-watch-seg"));
@@ -141,15 +174,63 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
     ? Math.max(0, Math.min(scenes.length - 1, Math.trunc(Number(initialScene))))
     : 0;
   elapsed = starts[clampedStart] || 0;
-  renderScene(clampedStart, { speak: true });
+  renderScene(clampedStart, { speak: false });
   requestAnimationFrame(loop);
+
+  function launchLesson() {
+    if (destroyed || loaderDone) return;
+    loaderDone = true;
+    if (loaderTimer) {
+      clearTimeout(loaderTimer);
+      loaderTimer = null;
+    }
+    if (els.loader) {
+      els.loader.classList.add("is-leaving");
+      setTimeout(() => {
+        if (els.loader) els.loader.hidden = true;
+      }, 210);
+    }
+    if (!completed) {
+      playing = true;
+      setPlayIcon();
+      narrator?.start?.(0);
+    }
+  }
+
+  const reducedPref = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const resolvedLoaderMs = typeof loaderMs === "number" && Number.isFinite(loaderMs)
+    ? Math.max(0, loaderMs)
+    : clampedStart > 0
+      ? 400
+      : reducedPref
+        ? 950
+        : 1250;
+
+  if (resolvedLoaderMs === 0) {
+    launchLesson();
+  } else {
+    requestAnimationFrame(() => {
+      if (destroyed || loaderDone) return;
+      Promise.all([
+        warmVoiceEngine(resolvedLoaderMs),
+        new Promise((resolve) => {
+          loaderTimer = setTimeout(resolve, resolvedLoaderMs);
+        }),
+      ]).then(() => launchLesson());
+    });
+  }
 
   container.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
+    if (target.closest("[data-watch-start-now]")) {
+      launchLesson();
+      return;
+    }
     if (target.closest("[data-watch-play]")) {
-      togglePlay();
+      if (!loaderDone) launchLesson();
+      else togglePlay();
       return;
     }
     if (target.closest("[data-watch-mute]")) {
@@ -235,12 +316,7 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
     if (index === sceneIndex && !completed) return;
     sceneIndex = index;
     frameIndex = -1;
-    activeCodeIdx = -1;
-    codeRowEls = [];
-    codeStatusEl = null;
-    codeFootEl = null;
-    codeNoteEl = null;
-    codeVarsEl = null;
+    codeCtrl = null;
     settling = false;
     settleClock = 0;
     targetFrac = 0;
@@ -260,7 +336,7 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
     els.sceneNo.textContent = `${String(index + 1).padStart(2, "0")} / ${String(scenes.length).padStart(2, "0")}`;
     els.heading.textContent = scene.heading || lesson.title;
     renderCaptions(scene);
-    const codeLines = normalizeCodeLines(scene);
+    const codeLines = alignCodeLinesToCues(normalizeCodeLines(scene), scene.cues);
     const hasCode = codeLines.length > 0;
     const animHtml = isStoryVisual(scene.visual)
       ? `<div class="x-visual x-visual-story"><div class="x-story-host" data-story-host></div></div>`
@@ -273,11 +349,7 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
       : `<div class="x-watch-single" data-watch-anim>${animHtml}</div>`;
 
     if (hasCode) {
-      codeRowEls = Array.from(els.visual.querySelectorAll("[data-code-line]"));
-      codeStatusEl = els.visual.querySelector("[data-code-status]");
-      codeFootEl = els.visual.querySelector("[data-code-foot]");
-      codeNoteEl = els.visual.querySelector("[data-code-note]");
-      codeVarsEl = els.visual.querySelector("[data-code-vars]");
+      codeCtrl = createCodeCardController(els.visual, codeLines);
     }
     scene._codeLines = codeLines;
 
@@ -285,7 +357,17 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
       const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       const tInit = reduced ? 0.88 : 0.01;
       const host = els.visual.querySelector("[data-story-host]");
-      storyCtrl = mountStoryScene(host, scene.visual);
+      let storyVisual = scene.visual;
+      if (storyVisual.type === "story-screen") {
+        const firstCodeCue = (scene.cues || []).find((c) => typeof c.codeLineIdx === "number");
+        const startAt = firstCodeCue ? Math.min(0.45, Math.max(0.06, firstCodeCue.start)) : 0.06;
+        storyVisual = {
+          ...storyVisual,
+          startAt,
+          idleBadge: storyVisual.idleBadge || scene.heading || "Watch Python run top to bottom",
+        };
+      }
+      storyCtrl = mountStoryScene(host, storyVisual);
       storyCtrl?.setProgress(tInit);
     } else {
       frameIndex = 0;
@@ -341,36 +423,8 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
     }
   }
 
-  function syncCodeSnapshot(scene, fraction) {
-    const lines = scene?._codeLines;
-    if (!lines?.length || !codeRowEls.length) return;
-    let nextIdx = 0;
-    for (let i = 0; i < lines.length; i += 1) {
-      if (fraction + 0.005 >= lines[i].at) nextIdx = i;
-    }
-    if (nextIdx === activeCodeIdx) return;
-    activeCodeIdx = nextIdx;
-    codeRowEls.forEach((row, idx) => {
-      row.classList.toggle("is-running", idx === nextIdx);
-      row.classList.toggle("is-ran", idx < nextIdx);
-    });
-    const active = lines[nextIdx];
-    if (codeStatusEl) {
-      codeStatusEl.textContent = `Running line ${nextIdx + 1}/${lines.length}`;
-    }
-    if (codeFootEl && codeNoteEl && codeVarsEl) {
-      const hasNote = Boolean(active?.note);
-      const varEntries = active?.vars
-        ? (Array.isArray(active.vars) ? active.vars : Object.entries(active.vars))
-        : [];
-      codeFootEl.hidden = !hasNote && !varEntries.length;
-      codeNoteEl.textContent = active?.note || "";
-      codeNoteEl.hidden = !hasNote;
-      codeVarsEl.innerHTML = varEntries
-        .map(([k, v]) => `<span class="x-code-var"><b>${escapeHTML(k)}</b><i>=</i><span>${escapeHTML(String(v))}</span></span>`)
-        .join("");
-      codeVarsEl.hidden = !varEntries.length;
-    }
+  function syncCodeSnapshot(_scene, fraction, activeCue = null) {
+    codeCtrl?.sync(fraction, activeCue);
   }
 
   function renderCaptions(scene) {
@@ -385,6 +439,8 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
     const index = Math.max(0, sceneIndex);
     const scene = scenes[index];
     const fraction = Math.min(1, Math.max(0, displayFrac));
+    const codeFraction = Math.min(1, Math.max(0, playing && !settling ? targetFrac : fraction));
+    const activeCue = playing && !settling ? narrator?.currentCue || null : null;
     if (isStoryVisual(scene?.visual)) {
       const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       const targetT = reduced ? 0.88 : fraction;
@@ -396,7 +452,7 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
         if (nextFrame !== frameIndex) renderVisualForFrame(scene, nextFrame);
       }
     }
-    syncCodeSnapshot(scene, fraction);
+    syncCodeSnapshot(scene, codeFraction, activeCue);
     segments.forEach((seg, segIndex) => {
       const fill = seg.querySelector("i");
       if (!fill) return;
@@ -504,6 +560,7 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
   return {
     destroy() {
       destroyed = true;
+      if (loaderTimer) clearTimeout(loaderTimer);
       if (raf) cancelAnimationFrame(raf);
       narrator?.destroy?.();
       storyCtrl?.destroy?.();
@@ -513,6 +570,7 @@ export function createWatchPlayer({ container, lesson, topic, initialScene = 0, 
     pause,
     play,
     seekTo(idx) {
+      if (!loaderDone) launchLesson();
       const targetIdx = Math.max(0, Math.min(scenes.length - 1, Math.trunc(Number(idx) || 0)));
       seekToScene(targetIdx);
       if (!playing) play();
@@ -530,7 +588,7 @@ function formatTime(seconds) {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-function normalizeCodeLines(scene) {
+export function normalizeCodeLines(scene) {
   if (!scene) return [];
   const raw = Array.isArray(scene.codeLines) && scene.codeLines.length
     ? scene.codeLines
@@ -559,7 +617,7 @@ function normalizeCodeLines(scene) {
   });
 }
 
-function renderCodeCardHtml(codeLines, subtopicLabel) {
+export function renderCodeCardHtml(codeLines, subtopicLabel) {
   return `
     <div class="x-watch-codecard" aria-label="Live code execution snapshot">
       <div class="x-code-head">
@@ -589,6 +647,53 @@ function renderCodeCardHtml(codeLines, subtopicLabel) {
         }</span>
       </div>
     </div>`;
+}
+
+export function createCodeCardController(host, codeLines) {
+  if (!host || !codeLines?.length) return null;
+  const codeRowEls = Array.from(host.querySelectorAll("[data-code-line]"));
+  const codeStatusEl = host.querySelector("[data-code-status]");
+  const codeFootEl = host.querySelector("[data-code-foot]");
+  const codeNoteEl = host.querySelector("[data-code-note]");
+  const codeVarsEl = host.querySelector("[data-code-vars]");
+  if (!codeRowEls.length) return null;
+  let activeIdx = -1;
+
+  return {
+    sync(fraction, activeCue = null) {
+      let nextIdx = 0;
+      if (activeCue && typeof activeCue.codeLineIdx === "number" && activeCue.codeLineIdx >= 0 && activeCue.codeLineIdx < codeLines.length) {
+        nextIdx = activeCue.codeLineIdx;
+      } else {
+        for (let i = 0; i < codeLines.length; i += 1) {
+          if (fraction + 0.005 >= codeLines[i].at) nextIdx = i;
+        }
+      }
+      if (nextIdx === activeIdx) return;
+      activeIdx = nextIdx;
+      codeRowEls.forEach((row, idx) => {
+        row.classList.toggle("is-running", idx === nextIdx);
+        row.classList.toggle("is-ran", idx < nextIdx);
+      });
+      const active = codeLines[nextIdx];
+      if (codeStatusEl) {
+        codeStatusEl.textContent = `Running line ${nextIdx + 1}/${codeLines.length}`;
+      }
+      if (codeFootEl && codeNoteEl && codeVarsEl) {
+        const hasNote = Boolean(active?.note);
+        const varEntries = active?.vars
+          ? (Array.isArray(active.vars) ? active.vars : Object.entries(active.vars))
+          : [];
+        codeFootEl.hidden = !hasNote && !varEntries.length;
+        codeNoteEl.textContent = active?.note || "";
+        codeNoteEl.hidden = !hasNote;
+        codeVarsEl.innerHTML = varEntries
+          .map(([k, v]) => `<span class="x-code-var"><b>${escapeHTML(k)}</b><i>=</i><span>${escapeHTML(String(v))}</span></span>`)
+          .join("");
+        codeVarsEl.hidden = !varEntries.length;
+      }
+    },
+  };
 }
 
 function renderVisual(visual) {

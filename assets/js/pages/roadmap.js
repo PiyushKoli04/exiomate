@@ -1,4 +1,4 @@
-import { initAppPage } from "../app.js";
+import { initAppPage, trackSwitcherMarkup, wireTrackSwitcher } from "../app.js";
 import { getProblemsForTopic, getTopic } from "../../../data/catalog.js";
 import { isSolved } from "../../../firebase/firestore.js";
 import {
@@ -99,6 +99,11 @@ function initRoadmap() {
   }
 
   const stageHost = $("#roadmap-stages");
+  const trackSlot = $("#roadmap-track-slot");
+  if (trackSlot) {
+    trackSlot.innerHTML = trackSwitcherMarkup({ hrefSingle: "tracks.html" });
+    wireTrackSwitcher(trackSlot);
+  }
   if (stageHost) {
     if (stages.length > 1) {
       stageHost.hidden = false;

@@ -52,7 +52,7 @@ export function mountVizControls({ container, session, speeds = [0.5, 1, 1.5, 2,
   const select = el("select");
   select.setAttribute("aria-label", "Playback speed");
   speeds.forEach((speed) => {
-    const option = el("option", "", `${speed}A-`);
+    const option = el("option", "", `${speed}x`);
     option.value = String(speed);
     if (speed === 1) option.selected = true;
     select.append(option);

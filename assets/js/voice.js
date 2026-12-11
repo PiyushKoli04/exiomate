@@ -2,6 +2,7 @@ const VOICE_STORAGE_KEY = "algoverse:voice-muted";
 
 let cachedVoice = null;
 let voicesHooked = false;
+let warmPromise = null;
 
 const MALE_VOICE_RE =
   /(\bDavid\b|\bMark\b|\bGuy\b|\bAndrew\b|\bGeorge\b|\bDaniel\b|\bChristopher\b|\bEric\b|\bBrian\b|\bRyan\b|\bRoger\b|\bSteffan\b|\bAlex\b|\bFred\b|\bTom\b|\bOliver\b|\bJames\b|\bPaul\b|\bRichard\b|\bSean\b|\bWilliam\b|\bMitchell\b|\bConnor\b|\bLiam\b|\bThomas\b|\bWayne\b|\bPrabhat\b|\bRavi\b|\bRishi\b|\bAlbert\b|\bBruce\b|\bRalph\b|\bJunior\b|\bArthur\b|\bMartin\b|\bAaron\b|\bMale\b|\bMan\b)/i;
@@ -45,6 +46,37 @@ export function getPreferredVoice() {
   return refreshVoiceCache();
 }
 
+export function warmVoiceEngine(maxWaitMs = 900) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    return Promise.resolve(null);
+  }
+  const existing = getPreferredVoice();
+  const all = window.speechSynthesis.getVoices?.() || [];
+  if (existing || all.length > 0) {
+    return Promise.resolve(existing);
+  }
+  if (warmPromise) return warmPromise;
+  warmPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.speechSynthesis.removeEventListener?.("voiceschanged", onVoices);
+      clearTimeout(timer);
+      warmPromise = null;
+      resolve(getPreferredVoice());
+    };
+    const onVoices = () => {
+      cachedVoice = null;
+      refreshVoiceCache();
+      finish();
+    };
+    window.speechSynthesis.addEventListener?.("voiceschanged", onVoices);
+    const timer = setTimeout(finish, Math.max(200, maxWaitMs));
+  });
+  return warmPromise;
+}
+
 export function isVoiceMuted() {
   try {
     return localStorage.getItem(VOICE_STORAGE_KEY) === "1";
@@ -63,20 +95,168 @@ export function setVoiceMuted(muted) {
 
 export function humanizeSpeech(text) {
   return String(text || "")
+    .replace(/\bdo not\b/gi, "don't")
+    .replace(/\bcannot\b/gi, "can't")
+    .replace(/\bit is\b/gi, "it's")
+    .replace(/\byou are\b/gi, "you're")
+    .replace(/\bwe are\b/gi, "we're")
+    .replace(/\byou will\b/gi, "you'll")
+    .replace(/\bthat is\b/gi, "that's")
     .replace(/\s*—\s*/g, ", ")
-    .replace(/\s*->\s*/g, ", then ")
-    .replace(/!=\s*/g, " does not equal ")
-    .replace(/==\s*/g, " equals ")
-    .replace(/>=\s*/g, " at least ")
-    .replace(/<=\s*/g, " at most ")
-    .replace(/\s*%\s*/g, " modulo ")
-    .replace(/\s*\/\/\s*/g, " floor divided by ")
+    .replace(/\s*->\s*/g, ", giving you ")
+    .replace(/!=\s*/g, " doesn't equal ")
+    .replace(/==\s*/g, " matches ")
+    .replace(/>=\s*/g, " is at least ")
+    .replace(/<=\s*/g, " is at most ")
+    .replace(/\s*%\s*/g, " remainder ")
+    .replace(/\s*\/\/\s*/g, " whole-divided by ")
     .replace(/\bstr\(([^)]+)\)/g, "text of $1")
-    .replace(/\blen\(([^)]+)\)/g, "length of $1")
-    .replace(/\babs\(([^)]+)\)/g, "absolute value of $1")
+    .replace(/\blen\(([^)]+)\)/g, "count of items in $1")
+    .replace(/\bint\(([^)]+)\)/g, "whole number of $1")
+    .replace(/\babs\(([^)]+)\)/g, "distance of $1")
+    .replace(/\bprint\(([^)]*)\)/g, (_, inner) => (inner.trim() ? `print ${inner.replace(/["']/g, "")}` : "print"))
+    .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([^\s,;]+)/g, "$1 stores $2")
     .replace(/[`{}[\]]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+const TEACHER_OPENERS = [
+  "Let's see how this works together:",
+  "Take a close look at this idea:",
+  "Here is the intuition behind",
+  "Watch closely what happens here:",
+  "Think about this step for a second:",
+];
+
+/**
+ * Turn caption + code walkthrough into conversational tutoring narration
+ * instead of sounding like someone reading a textbook verbatim.
+ */
+export function buildTeacherCues(scene, { sceneIndex = 0, totalScenes = 1, rate = 0.97 } = {}) {
+  const rawCaption = String(scene?.caption || scene?.narration || "").trim();
+  const subtopic = String(scene?.subtopic || scene?.heading || "").trim();
+  const displayChunks = splitNarrationPhrases(rawCaption);
+  const codeLines = Array.isArray(scene?.codeLines) ? scene.codeLines : [];
+  const lineNotes = codeLines
+    .map((entry, idx) => ({
+      lineIdx: idx,
+      lineNo: idx + 1,
+      note: String(entry?.note || "").trim(),
+      text: String(entry?.text || "").trim(),
+    }))
+    .filter((entry) => entry.note);
+
+  if (scene?.voiceScript) {
+    const custom = splitNarrationPhrases(scene.voiceScript);
+    return buildWeightedCues(
+      custom.map((spoken, idx) => ({
+        text: displayChunks[idx] || spoken,
+        spoken,
+        pitch: idx === 0 ? 1.07 : 1.03,
+        rate: idx === 0 ? Math.min(1.04, rate + 0.03) : rate,
+      })),
+      rate
+    );
+  }
+
+  const hookPrefix =
+    sceneIndex === 0 && subtopic
+      ? `Alright, let's learn ${subtopic}. `
+      : subtopic
+        ? `${TEACHER_OPENERS[sceneIndex % TEACHER_OPENERS.length]} `
+        : "";
+
+  const cues = displayChunks.map((chunk, idx) => {
+    let spoken = chunk;
+    if (idx === 0) {
+      spoken = `${hookPrefix}${chunk}`;
+    } else if (idx === displayChunks.length - 1 && !lineNotes.length) {
+      spoken = `Notice that ${chunk.charAt(0).toLowerCase()}${chunk.slice(1)}`;
+    }
+    return {
+      text: chunk,
+      spoken,
+      phase: "concept",
+      pitch: idx === 0 ? 1.08 : 1.04,
+      rate: idx === 0 ? Math.min(1.05, rate + 0.03) : rate,
+    };
+  });
+
+  if (lineNotes.length) {
+    lineNotes.forEach((entry, k) => {
+      const cleanNote = entry.note.replace(/\s+$/, "");
+      const prefix =
+        k === 0
+          ? `Now watch line ${entry.lineNo} in the code: `
+          : k === lineNotes.length - 1
+            ? `Finally, line ${entry.lineNo}: `
+            : `Next, line ${entry.lineNo}: `;
+      cues.push({
+        text: `Line ${entry.lineNo}: ${cleanNote}`,
+        spoken: `${prefix}${cleanNote}`,
+        phase: "code",
+        codeLineIdx: entry.lineIdx,
+        pitch: 1.03,
+        rate: Math.max(0.9, rate - 0.01),
+      });
+    });
+  } else if (totalScenes > 1 && sceneIndex === totalScenes - 1 && cues.length) {
+    const last = cues[cues.length - 1];
+    last.spoken = `${last.spoken} Keep that picture in mind as we test your understanding next!`;
+  }
+
+  return buildWeightedCues(cues, rate);
+}
+
+/**
+ * Align every code line highlight threshold `.at` directly with spoken cue boundaries
+ * so the code runner card switches lines in lockstep with TTS narration and the SVG animation.
+ */
+export function alignCodeLinesToCues(codeLines = [], cues = [], { stepSpans = null } = {}) {
+  if (!Array.isArray(codeLines) || !codeLines.length) return [];
+  const total = codeLines.length;
+  const codeCues = (cues || []).filter((c) => typeof c.codeLineIdx === "number");
+
+  if (codeCues.length) {
+    const cueByLine = new Map(codeCues.map((c) => [c.codeLineIdx, c]));
+    const firstCodeStart = codeCues[0].start;
+    return codeLines.map((entry, idx) => {
+      let at = idx === 0 ? 0 : firstCodeStart;
+      if (idx > 0) {
+        if (cueByLine.has(idx)) {
+          at = cueByLine.get(idx).start;
+        } else {
+          const prevCue = [...codeCues].reverse().find((c) => c.codeLineIdx < idx);
+          const nextCue = codeCues.find((c) => c.codeLineIdx > idx);
+          const lo = prevCue ? prevCue.start : firstCodeStart;
+          const hi = nextCue ? nextCue.start : 0.94;
+          at = lo + (hi - lo) * 0.5;
+        }
+      }
+      return { ...entry, at: Number(at.toFixed(4)) };
+    });
+  }
+
+  if (Array.isArray(stepSpans) && stepSpans.length) {
+    const firstStart = stepSpans[0].start;
+    const lastEnd = Math.min(0.92, stepSpans[stepSpans.length - 1].end - 0.03);
+    return codeLines.map((entry, idx) => {
+      if (idx === 0) return { ...entry, at: 0 };
+      const at =
+        total <= stepSpans.length
+          ? stepSpans[Math.min(idx, stepSpans.length - 1)].start
+          : firstStart + ((idx - 1) / Math.max(1, total - 1)) * Math.max(0.1, lastEnd - firstStart);
+      return { ...entry, at: Number(at.toFixed(4)) };
+    });
+  }
+
+  const startAt = cues.length > 1 ? cues[1].start : 0.14;
+  return codeLines.map((entry, idx) => {
+    if (idx === 0) return { ...entry, at: 0 };
+    const at = startAt + ((idx - 1) / Math.max(1, total - 1)) * Math.max(0.15, 0.84 - startAt);
+    return { ...entry, at: Number(at.toFixed(4)) };
+  });
 }
 
 export function stopSpeech() {
@@ -155,8 +335,9 @@ export function splitNarrationPhrases(text) {
 export function estimatePhraseSeconds(text, rate = 0.96) {
   const clean = humanizeSpeech(text);
   const words = clean ? clean.split(/\s+/).length : 0;
-  const wordsPerSec = 2.55 * Math.max(0.6, rate);
-  return Math.max(1.5, words / wordsPerSec + 0.35);
+  const pauses = (clean.match(/[,;:—]/g) || []).length * 0.14;
+  const wordsPerSec = 2.6 * Math.max(0.6, rate);
+  return Math.max(1.45, words / wordsPerSec + pauses + 0.32);
 }
 
 /**
@@ -165,11 +346,16 @@ export function estimatePhraseSeconds(text, rate = 0.96) {
 export function buildWeightedCues(items, rate = 0.96) {
   const raw = (items || []).map((item) => {
     const text = typeof item === "string" ? item : String(item.spoken || item.text || "");
-    const estSec = Math.max(0.9, Number(item?.estSec) || estimatePhraseSeconds(text, rate));
+    const itemRate = Number(item?.rate) || rate;
+    const estSec = Math.max(0.9, Number(item?.estSec) || estimatePhraseSeconds(text, itemRate));
     return {
       text: typeof item === "string" ? item : String(item.text || text),
       spoken: humanizeSpeech(text),
       estSec,
+      pitch: typeof item?.pitch === "number" ? item.pitch : null,
+      rate: typeof item?.rate === "number" ? item.rate : null,
+      phase: typeof item === "object" && item?.phase ? item.phase : null,
+      codeLineIdx: typeof item === "object" && typeof item?.codeLineIdx === "number" ? item.codeLineIdx : null,
       start: typeof item?.start === "number" ? item.start : null,
       end: typeof item?.end === "number" ? item.end : null,
     };
@@ -200,6 +386,7 @@ export function createSyncedNarrator({
   const normalized = cues.length ? cues : [{ text: "", spoken: "", estSec: 2, start: 0, end: 1 }];
   let idx = 0;
   let cueElapsed = 0;
+  let wpsScale = 1;
   let startedAudio = false;
   let boundaryFrac = -1;
   let speakingActive = false;
@@ -258,8 +445,8 @@ export function createSyncedNarrator({
       const utterance = new SpeechSynthesisUtterance(cue.spoken);
       currentUtterance = utterance;
       utterance.volume = Math.min(1, Math.max(0.05, volume));
-      utterance.rate = rate;
-      utterance.pitch = Math.max(1.04, pitch);
+      utterance.rate = cue.rate || rate;
+      utterance.pitch = Math.max(1.02, cue.pitch || pitch);
       const voice = getPreferredVoice();
       if (!voice || MALE_VOICE_RE.test(`${voice.name} ${voice.voiceURI}`)) {
         startedAudio = true;
@@ -269,9 +456,9 @@ export function createSyncedNarrator({
 
       utterance.onstart = () => {
         if (destroyed || token !== runToken || currentUtterance !== utterance) return;
+        if (cueElapsed < 0.25) cueElapsed = 0;
         startedAudio = true;
         speakingActive = true;
-        cueElapsed = 0;
       };
 
       utterance.onboundary = (event) => {
@@ -284,16 +471,20 @@ export function createSyncedNarrator({
 
       const finishCue = () => {
         if (destroyed || paused || token !== runToken || currentUtterance !== utterance) return;
+        if (speakingActive && cueElapsed > 0.4 && cue.estSec > 0.5) {
+          const obsScale = Math.min(1.38, Math.max(0.72, cueElapsed / cue.estSec));
+          wpsScale = wpsScale * 0.65 + obsScale * 0.35;
+        }
         currentUtterance = null;
         clearTimers();
         boundaryFrac = 1;
-        cueElapsed = cue.estSec;
+        cueElapsed = cue.estSec * wpsScale;
         const isLast = idx >= normalized.length - 1;
         gapTimer = setTimeout(() => {
           if (!destroyed && !paused && token === runToken) {
             launchCue(idx + 1, token);
           }
-        }, isLast ? 140 : 95);
+        }, isLast ? 140 : 85);
       };
 
       utterance.onend = finishCue;
@@ -304,13 +495,13 @@ export function createSyncedNarrator({
         startedAudio = true;
       };
 
-      // If browser never starts TTS (e.g. headless or blocked autoplay), fall back gracefully to timer pacing.
+      // Give OS / cloud voices enough warm-start window (520ms) so animation and voice begin on beat 1.
       waitTimer = setTimeout(() => {
         if (!startedAudio && !destroyed && !paused && token === runToken) {
           startedAudio = true;
           speakingActive = false;
         }
-      }, 500);
+      }, 520);
 
       window.speechSynthesis.speak(utterance);
     } catch {
@@ -381,7 +572,8 @@ export function createSyncedNarrator({
   function tick(dt) {
     if (destroyed || done || paused) {
       const cue = normalized[Math.min(idx, normalized.length - 1)];
-      const heldFrac = done ? 1 : Math.min(1, cueElapsed / Math.max(0.4, cue.estSec));
+      const effEst = Math.max(0.4, cue.estSec * wpsScale);
+      const heldFrac = done ? 1 : Math.min(1, cueElapsed / effEst);
       const heldProg = done ? 1 : cue.start + (cue.end - cue.start) * heldFrac;
       return {
         cueIndex: idx,
@@ -393,17 +585,16 @@ export function createSyncedNarrator({
     }
 
     const cue = normalized[idx];
+    const effEst = Math.max(0.5, cue.estSec * wpsScale);
     if (startedAudio) {
       cueElapsed += dt;
     }
 
-    const timeFrac = Math.min(1, cueElapsed / Math.max(0.5, cue.estSec));
+    const timeFrac = Math.min(1, cueElapsed / effEst);
     let cueFrac = boundaryFrac >= 0 ? Math.max(boundaryFrac, timeFrac * 0.72) : timeFrac;
 
     if (speakingActive) {
-      // Gently wait near the end of this phrase if TTS hasn't fired onend yet,
-      // advancing forcibly only after an extreme stall watchdog (2.2x + 3s).
-      const stallCap = cue.estSec * 2.2 + 3.0;
+      const stallCap = effEst * 2.2 + 3.0;
       if (cueElapsed >= stallCap) {
         speakingActive = false;
         currentUtterance = null;
@@ -413,7 +604,7 @@ export function createSyncedNarrator({
         cueFrac = Math.min(0.95, cueFrac);
       }
     } else if (startedAudio) {
-      if (cueElapsed >= cue.estSec) {
+      if (cueElapsed >= effEst) {
         cueFrac = 1;
         launchCue(idx + 1, runToken);
       }
@@ -439,6 +630,9 @@ export function createSyncedNarrator({
     tick,
     get cueIndex() {
       return idx;
+    },
+    get currentCue() {
+      return normalized[Math.min(idx, normalized.length - 1)] || null;
     },
     get totalEstSeconds() {
       return normalized.reduce((s, c) => s + c.estSec, 0);

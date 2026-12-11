@@ -11,6 +11,9 @@ export class FlowEngine extends BaseEngine {
     this.primary = options.primary || null;
     this.variables = new Map();
     this.history = new Map();
+    this.outputs = [];
+    this.returnValue = null;
+    this.hasReturned = false;
     this.updates = 0;
     this.currentLine = null;
     this.activeName = null;
@@ -22,6 +25,9 @@ export class FlowEngine extends BaseEngine {
     super.reset();
     this.variables = new Map();
     this.history = new Map();
+    this.outputs = [];
+    this.returnValue = null;
+    this.hasReturned = false;
     this.updates = 0;
     this.currentLine = null;
     this.activeName = null;
@@ -33,10 +39,47 @@ export class FlowEngine extends BaseEngine {
   apply(event) {
     if (event.type === "LINE") {
       this.currentLine = event.line;
+      this.updates += 1;
+      this.setStatus(`Line ${event.line}`, "info");
+      this.setCaption(`Running line ${event.line}`);
+      this.render();
+      return;
+    }
+    if (event.type === "OUTPUT") {
+      const text = String(event.text ?? "");
+      if (text) {
+        const lines = text.split("\n");
+        lines.forEach((chunk, idx) => {
+          if (idx === lines.length - 1 && chunk === "") return;
+          this.outputs.push({ text: chunk, line: event.line || this.currentLine });
+        });
+      }
+      this.updates += 1;
+      this.currentLine = event.line || this.currentLine;
+      this.setStatus("printed", "mint");
+      this.setCaption(`Printed ${shortValue(text.trimEnd())}`);
+      this.render();
+      return;
+    }
+    if (event.type === "FUNCTION_RETURN") {
+      this.returnValue = event.value;
+      this.hasReturned = true;
+      this.updates += 1;
+      this.currentLine = event.line || this.currentLine;
+      this.setStatus("returned", "mint");
+      this.setCaption(`Returned ${shortValue(event.value)}`);
+      this.render();
+      return;
+    }
+    if (event.type === "FUNCTION_CALL") {
+      this.currentLine = event.line || this.currentLine;
+      this.updates += 1;
+      this.setCaption(`Calling ${event.name || "function"}()`);
+      this.render();
       return;
     }
     if (event.type !== "VARIABLE_UPDATE") return;
-    if (event.valueType === "function" || event.valueType === "dict" || event.valueType === "set") return;
+    if (event.valueType === "function") return;
     this.variables.set(event.name, { value: event.value, type: event.valueType, line: event.line });
     if (typeof event.value === "number" || typeof event.value === "boolean") {
       const list = this.history.get(event.name) || [];
@@ -49,7 +92,7 @@ export class FlowEngine extends BaseEngine {
     this.currentLine = event.line || this.currentLine;
     this.timeline.unshift({ name: event.name, value: event.value, line: event.line });
     if (this.timeline.length > 8) this.timeline.pop();
-    this.setStatus(`${this.variables.size} variables`, "info");
+    this.setStatus(`${this.variables.size} var${this.variables.size === 1 ? "" : "s"}`, "info");
     this.setCaption(`${event.name} = ${shortValue(event.value)}`);
     this.render();
   }
@@ -80,40 +123,70 @@ export class FlowEngine extends BaseEngine {
     const stage = el("div", "flow-stage");
     const top = el("div", "array-topline");
     top.append(
-      el("span", "viz-chip", this.primary || "state"),
-      el("span", "viz-muted", `${this.updates} state updates`),
+      el("span", "viz-chip", this.primary || "execution"),
+      el("span", "viz-muted", `${this.updates} steps`),
       this.currentLine ? el("span", "viz-chip line", `line ${this.currentLine}`) : "",
-      this.legend([{ label: "latest update", tone: "orange" }])
+      this.legend([
+        ...(this.outputs.length ? [{ label: "screen output", tone: "mint" }] : []),
+        { label: "active update", tone: "orange" },
+      ])
     );
     stage.append(top);
 
-    if (!this.variables.size) {
-      this.emptyState("Step through the trace to watch variables evolve.");
+    const hasAnything = this.variables.size > 0 || this.outputs.length > 0 || this.hasReturned || this.currentLine;
+    if (!hasAnything) {
+      this.emptyState("Click Trace step to watch Python run line by line.");
       return;
     }
 
-    const entries = Array.from(this.variables.entries()).filter(([, info]) => info.type !== "function");
-    const featured = this.primary && this.variables.has(this.primary) ? this.primary : null;
-    const ordered = featured
-      ? [[featured, this.variables.get(featured)], ...entries.filter(([name]) => name !== featured)]
-      : entries;
+    if (this.outputs.length) {
+      const screen = el("div", "flow-screen");
+      screen.append(el("span", "graph-tray-label", "screen output"));
+      const screenLines = el("div", "flow-screen-lines");
+      this.outputs.slice(-8).forEach((row) => {
+        const lineEl = el("div", "flow-screen-line");
+        lineEl.append(el("span", "flow-screen-prompt", ">"), el("code", "flow-screen-text", row.text));
+        if (row.line) lineEl.append(el("span", "flow-log-line", `L${row.line}`));
+        screenLines.append(lineEl);
+      });
+      screen.append(screenLines);
+      stage.append(screen);
+    }
 
-    const grid = el("div", "flow-grid");
-    ordered.slice(0, 12).forEach(([name, info]) => {
-      const card = el("div", "flow-var");
-      if (name === this.activeName) card.classList.add("is-active");
-      if (name === featured) card.classList.add("is-featured");
-      const label = el("span", "flow-name", name);
-      const value = el("span", "flow-value", shortValue(info.value));
-      const meta = el("span", "flow-meta", `${info.type || typeof info.value}${info.line ? ` · line ${info.line}` : ""}`);
-      card.append(label, value, meta);
-      if (name === featured) {
-        const spark = this.sparkline(this.history.get(name) || []);
-        if (spark) card.append(spark);
-      }
-      grid.append(card);
-    });
-    stage.append(grid);
+    if (this.hasReturned) {
+      const ret = el("div", "flow-return-banner");
+      ret.append(el("span", "flow-return-tag", "Returned"), el("code", "flow-return-val", shortValue(this.returnValue)));
+      stage.append(ret);
+    }
+
+    const entries = Array.from(this.variables.entries()).filter(([, info]) => info.type !== "function");
+    if (entries.length) {
+      const featured = this.primary && this.variables.has(this.primary) ? this.primary : null;
+      const ordered = featured
+        ? [[featured, this.variables.get(featured)], ...entries.filter(([name]) => name !== featured)]
+        : entries;
+
+      const grid = el("div", "flow-grid");
+      ordered.slice(0, 12).forEach(([name, info]) => {
+        const card = el("div", "flow-var");
+        if (name === this.activeName) card.classList.add("is-active");
+        if (name === featured) card.classList.add("is-featured");
+        const label = el("span", "flow-name", name);
+        const value = el("span", "flow-value", shortValue(info.value));
+        const meta = el("span", "flow-meta", `${info.type || typeof info.value}${info.line ? ` · line ${info.line}` : ""}`);
+        card.append(label, value, meta);
+        if (name === featured) {
+          const spark = this.sparkline(this.history.get(name) || []);
+          if (spark) card.append(spark);
+        }
+        grid.append(card);
+      });
+      stage.append(grid);
+    } else if (!this.outputs.length && !this.hasReturned && this.currentLine) {
+      const note = el("div", "flow-line-banner");
+      note.textContent = `Running line ${this.currentLine} — variables and screen output appear live here.`;
+      stage.append(note);
+    }
 
     if (this.timeline.length) {
       const log = el("div", "flow-log");

@@ -2358,6 +2358,45 @@
   z-index: 1;
 }
 
+.roadmap-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.roadmap-track-slot {
+  display: inline-flex;
+  align-items: center;
+}
+
+.roadmap-banner .track-switcher-trigger {
+  min-height: 36px;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.roadmap-banner .track-switcher-trigger:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.roadmap-banner .track-switcher-copy {
+  display: grid;
+}
+
+.roadmap-banner .track-switcher-copy small {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.roadmap-banner .track-switcher-copy b {
+  color: #ffffff;
+  max-width: none;
+}
+
 .roadmap-banner .eyebrow {
   color: #f0a078;
 }
@@ -4296,15 +4335,74 @@
 
 .problem-hint-note {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 9px;
-  padding: 12px;
+  padding: 11px 12px;
   border-radius: 10px;
   border: 1px dashed var(--line-strong);
   background: var(--surface-2);
-  font-size: 0.72rem;
-  line-height: 1.55;
+  font-size: 0.74rem;
+  line-height: 1.45;
   color: var(--ink-muted);
+}
+
+.problem-hint-note .btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  margin-left: 4px;
+}
+
+.practice-round-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.practice-round-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+
+.practice-round-btn.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: 0 2px 6px -2px rgba(25, 24, 23, 0.12);
+}
+
+.practice-round-btn.is-done i,
+.practice-round-btn.is-done .icon {
+  color: var(--mint);
+}
+
+.practice-round-note {
+  margin: -4px 0 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
 }
 
 .problem-hint-note .icon {
@@ -4652,14 +4750,16 @@
 }
 
 .console-output {
-  max-height: 150px;
+  max-height: 175px;
   overflow-y: auto;
-  padding: 10px 13px;
+  padding: 12px 14px 16px;
   border-top: 1px solid var(--line);
   background: var(--dark);
-  color: #d8d0c4;
+  color: #e6dfd5;
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.74rem;
+  line-height: 1.55;
+}
   line-height: 1.65;
 }
 

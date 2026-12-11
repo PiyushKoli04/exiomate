@@ -2,7 +2,7 @@ import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitF
 import { getProfile, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js";
 import { getPublicTracks } from "../../data/catalog.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId, syncActiveTrackFromProfile } from "./track-context.js";
-import { avatarMarkup, escapeHTML, icon, initTheme, toggleTheme, currentTheme, toast, wireAvatarFallbacks } from "./utils.js";
+import { avatarMarkup, escapeHTML, icon, initTheme, toast, wireAvatarFallbacks } from "./utils.js";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "dashboard" },
@@ -43,12 +43,12 @@ function streakMarkup() {
   return `${icon("flame", 16)}<span><b>${streak.current}</b><em>day${streak.current === 1 ? "" : "s"}</em></span>`;
 }
 
-function trackSwitcherMarkup() {
+export function trackSwitcherMarkup({ hrefSingle = "tracks.html" } = {}) {
   const current = activeTrack();
   if (!current) return "";
   const tracks = getPublicTracks();
   if (tracks.length <= 1) {
-    return `<a class="track-switcher-trigger is-single" href="roadmap.html" aria-label="Active roadmap: ${escapeHTML(current.title)}">
+    return `<a class="track-switcher-trigger is-single" href="${escapeHTML(hrefSingle)}" aria-label="Active roadmap: ${escapeHTML(current.title)}">
       <span class="track-switcher-dot" style="background:${escapeHTML(current.color || "#3B82A0")}"></span>
       <span class="track-switcher-copy"><small>Roadmap</small><b>${escapeHTML(current.title)}</b></span>
     </a>`;
@@ -76,6 +76,48 @@ function trackSwitcherMarkup() {
   </div>`;
 }
 
+export function wireTrackSwitcher(root = document) {
+  const trackSwitcher = root?.querySelector?.("[data-track-switcher]");
+  if (!trackSwitcher) return;
+  const trackTrigger = trackSwitcher.querySelector("[data-track-trigger]");
+  const trackMenu = trackSwitcher.querySelector("[data-track-menu]");
+  const setTrackMenuOpen = (open) => {
+    if (!trackTrigger || !trackMenu) return;
+    trackMenu.hidden = !open;
+    trackSwitcher.classList.toggle("is-open", open);
+    trackTrigger.setAttribute("aria-expanded", String(open));
+  };
+  trackTrigger?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setTrackMenuOpen(trackMenu.hidden);
+  });
+  trackSwitcher.querySelectorAll("[data-track-id]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const trackId = button.dataset.trackId;
+      if (!trackId || trackId === selectedTrackId()) {
+        setTrackMenuOpen(false);
+        return;
+      }
+      setSelectedTrackId(trackId);
+      const profile = getProfile();
+      if (profile?.onboarding) {
+        try {
+          await saveProfile({ onboarding: { ...profile.onboarding, activeTrack: trackId } });
+        } catch (error) {
+          console.warn("EXIOMATE: track preference saved locally only.", error);
+        }
+      }
+      setTrackMenuOpen(false);
+      const page = window.location.pathname.split("/").pop() || "dashboard.html";
+      if (page === "topic.html" || page === "practice.html") {
+        window.location.href = "dashboard.html";
+      } else {
+        window.location.reload();
+      }
+    });
+  });
+}
+
 function buildHeader(active) {
   const user = getProfile();
   const demo = isDemo();
@@ -94,13 +136,9 @@ function buildHeader(active) {
         ${links}
       </nav>
       <div class="header-actions">
-        ${trackSwitcherMarkup()}
         <a class="streak-pill" href="progress.html" title="Your current streak" aria-label="Streak: ${streakInfo().current} days">
           ${streakMarkup()}
         </a>
-        <button class="icon-btn theme-toggle" data-theme-toggle type="button" aria-label="Toggle theme">
-          ${icon(currentTheme() === "dark" ? "sun" : "moon", 18)}
-        </button>
         <div class="avatar-menu">
           <button class="avatar-trigger" data-avatar-trigger type="button" aria-label="Account menu for ${escapeHTML(user?.displayName || "Learner")}" aria-haspopup="menu" aria-expanded="false">
             ${avatarMarkup(user, 38)}
@@ -187,10 +225,6 @@ function wireHeader() {
   const mobileNav = document.querySelector("[data-mobile-nav]");
   if (mobileNav) wireAvatarFallbacks(mobileNav);
 
-  header.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
-    const theme = toggleTheme();
-    header.querySelector("[data-theme-toggle]").innerHTML = icon(theme === "dark" ? "sun" : "moon", 18);
-  });
     header.querySelector("[data-mobile-menu]")?.addEventListener("click", (event) => {
       event.stopPropagation();
       const open = !header.classList.contains("nav-open");
@@ -201,44 +235,7 @@ function wireHeader() {
       link.addEventListener("click", () => setMobileNavOpen(false));
     });
 
-    const trackSwitcher = header.querySelector("[data-track-switcher]");
-    const trackTrigger = trackSwitcher?.querySelector("[data-track-trigger]");
-    const trackMenu = trackSwitcher?.querySelector("[data-track-menu]");
-    const setTrackMenuOpen = (open) => {
-      if (!trackTrigger || !trackMenu) return;
-      trackMenu.hidden = !open;
-      trackSwitcher.classList.toggle("is-open", open);
-      trackTrigger.setAttribute("aria-expanded", String(open));
-    };
-    trackTrigger?.addEventListener("click", (event) => {
-      event.stopPropagation();
-      setTrackMenuOpen(trackMenu.hidden);
-    });
-    trackSwitcher?.querySelectorAll("[data-track-id]").forEach((button) => {
-      button.addEventListener("click", async () => {
-        const trackId = button.dataset.trackId;
-        if (!trackId || trackId === selectedTrackId()) {
-          setTrackMenuOpen(false);
-          return;
-        }
-        setSelectedTrackId(trackId);
-        const profile = getProfile();
-        if (profile?.onboarding) {
-          try {
-            await saveProfile({ onboarding: { ...profile.onboarding, activeTrack: trackId } });
-          } catch (error) {
-            console.warn("EXIOMATE: track preference saved locally only.", error);
-          }
-        }
-        setTrackMenuOpen(false);
-        const page = window.location.pathname.split("/").pop() || "dashboard.html";
-        if (page === "topic.html" || page === "practice.html") {
-          window.location.href = "dashboard.html";
-        } else {
-          window.location.reload();
-        }
-      });
-    });
+    wireTrackSwitcher(header);
 
     const trigger = header.querySelector("[data-avatar-trigger]");
     const popover = header.querySelector("[data-avatar-popover]");
@@ -262,7 +259,7 @@ function wireHeader() {
             currentPopover.setAttribute("hidden", "");
             currentTrigger.setAttribute("aria-expanded", "false");
           }
-          const currentSwitcher = currentHeader?.querySelector("[data-track-switcher]");
+          const currentSwitcher = document.querySelector("[data-track-switcher]");
           const currentMenu = currentSwitcher?.querySelector("[data-track-menu]");
           if (currentSwitcher && currentMenu && !currentSwitcher.contains(event.target)) {
             currentMenu.hidden = true;
@@ -282,7 +279,7 @@ function wireHeader() {
         if (currentHeader?.classList.contains("nav-open")) {
           setMobileNavOpen(false);
         }
-        const currentSwitcher = currentHeader?.querySelector("[data-track-switcher]");
+        const currentSwitcher = document.querySelector("[data-track-switcher]");
         const currentMenu = currentSwitcher?.querySelector("[data-track-menu]");
         if (currentMenu && !currentMenu.hidden) {
           currentMenu.hidden = true;

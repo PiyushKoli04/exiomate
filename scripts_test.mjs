@@ -69,43 +69,55 @@ for (const failure of illustrationFailures) console.log(`ILLUSTRATION FAIL ${fai
 let pass = 0;
 let fail = 0;
 let total = 0;
+let followPass = 0;
+let followTotal = 0;
+
+function runProblemCase(label, item) {
+  for (let i = 0; i < (item.tests || []).length; i++) {
+    const test = item.tests[i];
+    const result = executePython(item.solution, {
+      functionName: item.functionName || null,
+      args: test.args || [],
+      collectEvents: false,
+    });
+    if (!result.ok) {
+      console.log(`FAIL ${label} test ${i}: ${result.error.message} (line ${result.error.line})`);
+      console.log(result.output);
+      return false;
+    }
+    const actualVal = item.compareMode === "stdout" ? String(result.output || "").trimEnd() : result.value;
+    const eq = item.check === "unordered" ? unorderedEqual(actualVal, test.expected) : deepEqual(actualVal, test.expected);
+    if (!eq) {
+      console.log(`FAIL ${label} test ${i}: expected ${JSON.stringify(test.expected)} got ${JSON.stringify(actualVal)}`);
+      return false;
+    }
+  }
+  return true;
+}
 
 for (const track of tracks) {
   let trackPass = 0;
   for (const problem of track.problems) {
     total += 1;
-    let ok = true;
-    for (let i = 0; i < problem.tests.length; i++) {
-      const test = problem.tests[i];
-      const result = executePython(problem.solution, {
-        functionName: problem.functionName,
-        args: test.args,
-        collectEvents: false,
-      });
-      if (!result.ok) {
-        console.log(`FAIL ${track.id}/${problem.id} test ${i}: ${result.error.message} (line ${result.error.line})`);
-        console.log(result.output);
-        ok = false;
-        fail++;
-        break;
-      }
-      const eq = problem.check === "unordered" ? unorderedEqual(result.value, test.expected) : deepEqual(result.value, test.expected);
-      if (!eq) {
-        console.log(`FAIL ${track.id}/${problem.id} test ${i}: expected ${JSON.stringify(test.expected)} got ${JSON.stringify(result.value)}`);
-        ok = false;
-        fail++;
-        break;
-      }
-    }
-    if (ok) {
+    if (runProblemCase(`${track.id}/${problem.id}`, problem)) {
       pass++;
       trackPass++;
+    } else {
+      fail++;
+    }
+    if (problem.followUp) {
+      followTotal += 1;
+      if (runProblemCase(`${track.id}/${problem.id}/followUp`, problem.followUp)) {
+        followPass++;
+      } else {
+        fail++;
+      }
     }
   }
   console.log(`Track ${track.id}: ${trackPass}/${track.problems.length} reference solutions passed`);
 }
 
-console.log(`\nSolutions: ${pass}/${total} passed, ${fail} failed tests`);
+console.log(`\nSolutions: ${pass}/${total} passed, ${fail} failed tests (Follow-ups: ${followPass}/${followTotal} passed)`);
 
 const featureChecks = [
   {

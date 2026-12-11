@@ -1,10 +1,11 @@
 (function () {
-  var THEME_KEY = "algoverse:theme";
   var DEMO_KEY = "algoverse:demo-session";
   var AUTH_KEY = "algoverse:auth-cache";
   var STORE_PREFIX = "algoverse:store:";
   var TRACK_KEY = "algoverse:active-track";
   var APP_PAGES = {
+    "index.html": 1,
+    "auth.html": 1,
     "dashboard.html": 1,
     "roadmap.html": 1,
     "topic.html": 1,
@@ -25,19 +26,16 @@
     }
   }
 
-  // 1. Apply theme synchronously before first paint to prevent light/dark flash.
+  // 1. Always match system color scheme synchronously before first paint.
   try {
-    var pref = localStorage.getItem(THEME_KEY) || "system";
     var isDark =
-      pref === "dark" ||
-      (pref !== "light" &&
-        window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches);
+      window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches;
     var effective = isDark ? "dark" : "light";
     document.documentElement.dataset.theme = effective;
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", effective === "dark" ? "#0e0e10" : "#f7f7f8");
-  } catch (_) {}
+  } catch (_) { }
 
   // 2. Sync active track before page modules read localStorage at top level (Python rollout default).
   try {
@@ -45,18 +43,18 @@
     if (activeTrack !== "python") {
       localStorage.setItem(TRACK_KEY, "python");
     }
-  } catch (_) {}
+  } catch (_) { }
 
-  // 3. Mask static placeholder text on interactive app pages while modules hydrate (240ms max failsafe).
+  // 3. Show centered brand logo loader while page scripts & auth state hydrate.
   try {
     var file = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
     if (APP_PAGES[file]) {
       document.documentElement.classList.add("app-booting");
       window.setTimeout(function () {
         document.documentElement.classList.remove("app-booting");
-      }, 240);
+      }, 900);
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // 4. Remove any stale orphaned /sw.js service worker registration that could intercept fetches.
   try {
@@ -70,11 +68,11 @@
             (reg.waiting && reg.waiting.scriptURL) ||
             "";
           if (url.slice(-6) === "/sw.js") {
-            reg.unregister().catch(function () {});
+            reg.unregister().catch(function () { });
           }
         }
-      }).catch(function () {});
+      }).catch(function () { });
     }
-  } catch (_) {}
+  } catch (_) { }
 })();
 

@@ -7,28 +7,13 @@ import {
   signInWithGoogle,
   signUp,
 } from "../../../firebase/auth.js";
-import { $, $$, currentTheme, getParam, icon, initTheme, toast, toggleTheme } from "../utils.js";
+import { $, $$, getParam, icon, initTheme, toast } from "../utils.js";
 
 initTheme();
+document.documentElement.classList.remove("app-booting");
 
 $$("[data-icon]").forEach((host) => {
   host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 18));
-});
-
-function paintThemeButtons() {
-  const dark = currentTheme() === "dark";
-  $$("[data-theme-toggle]").forEach((button) => {
-    button.innerHTML = icon(dark ? "sun" : "moon", 18);
-    button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-  });
-}
-
-paintThemeButtons();
-$$("[data-theme-toggle]").forEach((button) => {
-  button.addEventListener("click", () => {
-    toggleTheme();
-    paintThemeButtons();
-  });
 });
 
 const form = $("#auth-form");

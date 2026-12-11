@@ -14,12 +14,9 @@ import {
   avatarImageMarkup,
   confirmDialog,
   copyText,
-  currentTheme,
   downloadJSON,
   icon,
   initials,
-  setTheme,
-  themePreference,
   toast,
   wireAvatarFallbacks,
 } from "../utils.js";
@@ -51,7 +48,6 @@ function initSettings({ user, profile: bootProfile, demo }) {
 
   paintProfile();
   paintPrivacy();
-  paintTheme();
   paintSyncStatus();
 
   const idleThreshold = readIdleThreshold();
@@ -109,18 +105,6 @@ function initSettings({ user, profile: bootProfile, demo }) {
   });
 
   $("#settings-view-profile").href = profileShareUrl();
-
-  $$("#settings-theme-options [data-theme-choice]").forEach((button) => {
-    button.addEventListener("click", () => {
-      setTheme(button.dataset.themeChoice);
-      paintTheme();
-      toast(`Theme set to ${button.dataset.themeChoice}.`, "success", 1800);
-    });
-  });
-
-  window.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change", () => {
-    if (themePreference() === "system") paintTheme();
-  });
 
   idleSelect.addEventListener("change", () => {
     try {
@@ -230,15 +214,6 @@ function initSettings({ user, profile: bootProfile, demo }) {
     chip.textContent = profile.public ? "Public" : "Private";
     chip.className = `chip ${profile.public ? "chip-mint" : ""}`;
     shareInput.value = profileShareUrl();
-  }
-
-  function paintTheme() {
-    const preference = themePreference();
-    $$("#settings-theme-options [data-theme-choice]").forEach((button) => {
-      button.classList.toggle("is-active", button.dataset.themeChoice === preference);
-    });
-    const headerButton = document.querySelector("#app-header [data-theme-toggle]");
-    if (headerButton) headerButton.innerHTML = icon(currentTheme() === "dark" ? "sun" : "moon", 18);
   }
 
   function paintSyncStatus() {

@@ -249,8 +249,6 @@ export function monthLabel(monthKey) {
   return new Date(year, month - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
-const THEME_KEY = "algoverse:theme";
-const THEME_CHOICES = ["light", "dark", "system"];
 let systemThemeListener = false;
 
 export function systemTheme() {
@@ -258,27 +256,15 @@ export function systemTheme() {
 }
 
 export function themePreference() {
-  try {
-    const stored = localStorage.getItem(THEME_KEY);
-    if (THEME_CHOICES.includes(stored)) return stored;
-  } catch {
-    /* storage can be unavailable */
-  }
   return "system";
 }
 
-export function setTheme(theme) {
-  const preference = THEME_CHOICES.includes(theme) ? theme : "light";
-  const effective = preference === "system" ? systemTheme() : preference;
+export function setTheme(_theme) {
+  const effective = systemTheme();
   document.documentElement.dataset.theme = effective;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
     themeMeta.setAttribute("content", effective === "dark" ? "#0e0e10" : "#f7f7f8");
-  }
-  try {
-    localStorage.setItem(THEME_KEY, preference);
-  } catch {
-    /* ignore */
   }
   return effective;
 }
@@ -288,20 +274,11 @@ export function currentTheme() {
 }
 
 export function initTheme() {
-  let stored = null;
-  try {
-    stored = localStorage.getItem(THEME_KEY);
-  } catch {
-    stored = null;
-  }
-  const preference = THEME_CHOICES.includes(stored) ? stored : "system";
-  setTheme(preference);
+  setTheme("system");
   if (!systemThemeListener && typeof window.matchMedia === "function") {
     systemThemeListener = true;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      if (themePreference() === "system") setTheme("system");
-    };
+    const onChange = () => setTheme("system");
     if (typeof media.addEventListener === "function") media.addEventListener("change", onChange);
     else if (typeof media.addListener === "function") media.addListener(onChange);
   }
@@ -309,9 +286,7 @@ export function initTheme() {
 }
 
 export function toggleTheme() {
-  const next = currentTheme() === "dark" ? "light" : "dark";
-  setTheme(next);
-  return next;
+  return initTheme();
 }
 
 export function ensureToastHost() {

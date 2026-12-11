@@ -1,27 +1,14 @@
 import { getCachedUser, getCurrentUser } from "../../../firebase/auth.js";
-import { currentTheme, icon, initTheme, toggleTheme } from "../utils.js";
+import { icon, initTheme } from "../utils.js";
 
 initTheme();
+document.documentElement.classList.remove("app-booting");
 
 const signInLinks = document.querySelectorAll("[data-signin-link]");
 const primaryCtas = document.querySelectorAll("[data-auth-cta]");
-const themeButtons = document.querySelectorAll("[data-theme-toggle]");
 const mobileMenuBtn = document.querySelector("[data-landing-menu]");
 const mobileDrawer = document.querySelector("[data-landing-drawer]");
 const mobileBackdrop = document.querySelector("[data-landing-backdrop]");
-
-function paintThemeButtons(theme = currentTheme()) {
-  themeButtons.forEach((button) => {
-    button.innerHTML = icon(theme === "dark" ? "sun" : "moon", 18);
-    button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
-  });
-}
-
-paintThemeButtons();
-
-themeButtons.forEach((button) => {
-  button.addEventListener("click", () => paintThemeButtons(toggleTheme()));
-});
 
 document.querySelectorAll("[data-icon]").forEach((host) => {
   host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 20));

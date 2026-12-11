@@ -110,8 +110,24 @@ export function makeModule({
   };
 }
 
+function normalizeTests(tests = []) {
+  return (tests || []).map((t) => ({
+    args: Array.isArray(t.args) ? t.args : Array.isArray(t.input) ? t.input : [],
+    expected: t.expected,
+    ...(t.note ? { note: t.note } : {}),
+  }));
+}
+
+function buildStarterCode(fnName, params, guide, compareMode) {
+  if (!fnName || compareMode === "stdout") {
+    const lines = (guide || []).filter(Boolean);
+    return lines.length ? `${lines.join("\n")}\n` : "# Write your Python code below\n";
+  }
+  return makeStarter(fnName, params, guide);
+}
+
 /**
- * Build a verified Python coding challenge plus its computational approach walkthrough.
+ * Build a verified Python coding challenge plus optional similar follow-up variation.
  */
 export function makePyProblem({
   id,
@@ -119,7 +135,7 @@ export function makePyProblem({
   level,
   title,
   difficulty = "easy",
-  fnName,
+  fnName = null,
   params = ["x"],
   guide = [],
   prompt,
@@ -129,13 +145,36 @@ export function makePyProblem({
   compareMode = "deep",
   hints: hintTuple,
   approach,
+  followUp = null,
 }) {
-  const normalizedTests = (tests || []).map((t) => ({
-    args: Array.isArray(t.args) ? t.args : Array.isArray(t.input) ? t.input : [],
-    expected: t.expected,
-    ...(t.note ? { note: t.note } : {}),
-  }));
-  const starter = makeStarter(fnName, params, guide);
+  const normalizedTests = normalizeTests(tests);
+  const starter = buildStarterCode(fnName, params, guide, compareMode);
+  let normalizedFollowUp = null;
+  if (followUp && typeof followUp === "object") {
+    const fFn = followUp.fnName === undefined ? fnName : followUp.fnName;
+    const fMode = followUp.compareMode || compareMode;
+    const fParams = followUp.params || params;
+    const fTests = normalizeTests(followUp.tests || []);
+    const fGuide = followUp.guide || guide;
+    const fHints = Array.isArray(followUp.hints) ? hints(...followUp.hints) : hints(...hintTuple);
+    normalizedFollowUp = {
+      id: followUp.id || `${id}-similar`,
+      title: followUp.title || `${title} — Practice Variation`,
+      difficulty: followUp.difficulty || difficulty,
+      prompt: followUp.prompt,
+      rules: followUp.rules || rules,
+      twistNote: followUp.twistNote || "Same logic you just practiced — look closely at the small twist!",
+      examples: examplesFrom(fTests),
+      starter: buildStarterCode(fFn, fParams, fGuide, fMode),
+      functionName: fFn,
+      supportedLanguages: ["python"],
+      defaultLanguage: "python",
+      compareMode: fMode,
+      tests: fTests,
+      hints: fHints,
+      solution: followUp.solution,
+    };
+  }
   const problem = {
     id,
     topicId,
@@ -153,6 +192,7 @@ export function makePyProblem({
     tests: normalizedTests,
     hints: hints(...hintTuple),
     solution,
+    ...(normalizedFollowUp ? { followUp: normalizedFollowUp } : {}),
   };
   return { problem, approach: approach || null };
 }

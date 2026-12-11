@@ -83,6 +83,36 @@ function readIdleThreshold() {
   return clamp(seconds, 10, 300);
 }
 
+function formatInlineCode(text) {
+  return escapeHTML(String(text || "")).replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+}
+
+function renderExampleValueHtml(raw) {
+  const str = String(raw ?? "");
+  if (str.startsWith('"') && str.endsWith('"') && str.includes("\\n")) {
+    try {
+      const parsed = JSON.parse(str);
+      if (typeof parsed === "string" && parsed.includes("\n")) {
+        return `<pre class="example-screen">${escapeHTML(parsed)}</pre>`;
+      }
+    } catch {
+      /* keep raw formatting if malformed */
+    }
+  }
+  return `<span class="out">${escapeHTML(str)}</span>`;
+}
+
+function inferProblemEngine(problem, topic) {
+  if (problem?.visual?.engine) return problem.visual.engine;
+  const topicEng = topic?.engine;
+  if (topicEng && topicEng !== "array") return topicEng;
+  const firstArgs = Array.isArray(problem?.tests?.[0]?.args) ? problem.tests[0].args : [];
+  const hasArrayArg = firstArgs.some((arg) => Array.isArray(arg));
+  const sol = String(problem?.solution || "");
+  if (!hasArrayArg && !sol.includes(".append(") && !sol.includes(".sort(")) return "flow";
+  return topicEng || "array";
+}
+
 function formatDuration(ms) {
   const total = Math.max(0, Math.round(ms / 1000));
   if (total < 60) return `${Math.max(1, total)}s`;
@@ -127,13 +157,42 @@ function initPractice() {
   document.querySelector('meta[name="description"]')?.setAttribute("content", `Solve ${problem.title} in EXIOMATE with live tests, a visual trace, and layered hints.`);
 
   const neighbours = getProblemNeighbours(problem.topicId, problem.id);
-  const engineName = resolveEngineName(problem.visual?.engine || "array");
+  const engineName = resolveEngineName(inferProblemEngine(problem, topic));
   const engineInfo = ENGINE_INFO[engineName] || ENGINE_INFO.array;
-  const totalTests = problem.tests?.length || 0;
-  const starter = problem.starter?.python || problem.starterCode?.python || "";
-  const draftKey = `algoverse:draft:${problem.id}`;
+  const followUp = problem.followUp || null;
   const thresholdSeconds = readIdleThreshold();
   const practiceStartedAt = Date.now();
+
+  let roundMode = followUp && getParam("round") === "similar" ? "similar" : "worked";
+  const activeChallenge = () => (roundMode === "similar" && followUp ? followUp : problem);
+  const buildSuggestionCtx = (item) => ({
+    solution: item?.solution || "",
+    params: Array.isArray(item?.params) ? item.params : Array.isArray(problem?.params) ? problem.params : [],
+    fnName: item?.functionName || null,
+    level: topic?.level || 1,
+  });
+  const challengeStarter = (item) => item?.starter?.python || item?.starterCode?.python || (typeof item?.starter === "string" ? item.starter : "") || "";
+  const challengeDraftKey = (item) => `algoverse:draft:${problem.id}${item?.id && item.id !== problem.id ? `:similar` : ""}`;
+  const isSimilarSolved = () => {
+    try {
+      const map = JSON.parse(localStorage.getItem("exiomate:similar-solved") || "{}");
+      return Boolean(map?.[problem.id]);
+    } catch {
+      return false;
+    }
+  };
+  const markSimilarSolved = () => {
+    try {
+      const map = JSON.parse(localStorage.getItem("exiomate:similar-solved") || "{}");
+      map[problem.id] = Date.now();
+      localStorage.setItem("exiomate:similar-solved", JSON.stringify(map));
+    } catch {
+      /* ignore storage failure */
+    }
+  };
+
+  let starter = challengeStarter(activeChallenge());
+  let draftKey = challengeDraftKey(activeChallenge());
 
   let editor = null;
   let session = null;
@@ -150,6 +209,8 @@ function initPractice() {
   let idleSuggested = false;
   let passedHere = false;
   let nextTarget = null;
+  let openApproachModal = () => {};
+  let openTopicModal = () => {};
   let currentSolveStage = ["read", "code"].includes(getParam("stage")) ? getParam("stage") : "think";
 
   let mobilePane = "problem";
@@ -182,63 +243,75 @@ function initPractice() {
 
     function renderReadStage() {
       if (!readHost) return;
-      const prompt = asArray(problem.prompt || "").filter(Boolean);
-      const examples = problem.examples || [];
-      const rules = problem.rules || problem.constraints || [];
+      const item = activeChallenge();
+      const prompt = asArray(item.prompt || "").filter(Boolean);
+      const examples = item.examples || [];
+      const rules = item.rules || item.constraints || [];
       const keyIdea = (topic.explanation && topic.explanation[0]) || null;
       readHost.innerHTML = `
         <div class="read-stage-head">
           <div class="read-stage-meta">
             <span class="solve-kicker">Level ${topic.level} · ${escapeHTML(topic.title)}</span>
-            <span class="badge-difficulty ${difficultyClass(problem.difficulty)}">${difficultyLabel(problem.difficulty)}</span>
+            <span class="badge-difficulty ${difficultyClass(item.difficulty)}">${difficultyLabel(item.difficulty)}</span>
           </div>
-          <h2>${escapeHTML(problem.title)}</h2>
+          <h2>${escapeHTML(item.title)}</h2>
         </div>
         ${
-          keyIdea || topic.summary
-            ? `<div class="read-concept-box">
-                <div class="read-concept-top">
-                  <strong>Concept reminder: ${escapeHTML(keyIdea?.title || topic.title)}</strong>
-                  <button class="topic-inline-btn" type="button" id="read-open-topic">
-                    ${icon("book", 12)} Watch lesson video
-                  </button>
-                </div>
-                <p>${escapeHTML(keyIdea?.body || topic.summary || "")}</p>
-              </div>`
+          roundMode === "similar" && item.twistNote
+            ? `<div class="practice-round-note">${escapeHTML(item.twistNote)}</div>`
             : ""
         }
-        <div class="read-problem-body">
-          <h3>Question</h3>
-          ${prompt.map((p) => `<p>${p}</p>`).join("")}
-          ${
-            rules.length
-              ? `<div class="read-rules">
-                  <strong>Rules & constraints</strong>
-                  <ul>${rules.map((r) => `<li>${escapeHTML(r)}</li>`).join("")}</ul>
-                </div>`
-              : ""
-          }
-          ${
-            examples.length
-              ? `<div class="read-examples">
-                  <strong>Examples</strong>
-                  <div class="read-examples-grid">
-                    ${examples
-                      .map(
-                        (ex, idx) => `
-                      <div class="example-block">
-                        <div class="example-head">Example ${idx + 1}</div>
-                        <div class="example-body">
-                          <div><b>Input:</b> ${escapeHTML(String(ex.input))}</div>
-                          <div><b>Output:</b> <span class="out">${escapeHTML(String(ex.output))}</span></div>
-                        </div>
-                      </div>`
-                      )
-                      .join("")}
-                  </div>
-                </div>`
-              : ""
-          }
+        <div class="read-layout-grid">
+          <div class="read-main-col">
+            <div class="read-problem-body">
+              <h3>Question</h3>
+              ${prompt.map((p) => `<p>${formatInlineCode(p)}</p>`).join("")}
+              ${
+                rules.length
+                  ? `<div class="read-rules">
+                      <strong>Rules &amp; notes</strong>
+                      <ul>${rules.map((r) => `<li>${formatInlineCode(r)}</li>`).join("")}</ul>
+                    </div>`
+                  : ""
+              }
+            </div>
+          </div>
+          <div class="read-side-col">
+            ${
+              keyIdea || topic.summary
+                ? `<div class="read-concept-box">
+                    <div class="read-concept-top">
+                      <strong>Concept reminder: ${escapeHTML(keyIdea?.title || topic.title)}</strong>
+                      <button class="topic-inline-btn" type="button" id="read-open-topic">
+                        ${icon("book", 12)} Watch lesson video
+                      </button>
+                    </div>
+                    <p>${escapeHTML(keyIdea?.body || topic.summary || "")}</p>
+                  </div>`
+                : ""
+            }
+            ${
+              examples.length
+                ? `<div class="read-examples">
+                    <strong>Examples</strong>
+                    <div class="read-examples-grid">
+                      ${examples
+                        .map(
+                          (ex, idx) => `
+                        <div class="example-block">
+                          <div class="example-head">Example ${idx + 1}</div>
+                          <div class="example-body">
+                            <div><b>Input:</b> ${escapeHTML(String(ex.input))}</div>
+                            <div><b>Screen / Output:</b> ${renderExampleValueHtml(ex.output)}</div>
+                          </div>
+                        </div>`
+                        )
+                        .join("")}
+                    </div>
+                  </div>`
+                : ""
+            }
+          </div>
         </div>`;
 
       $("#read-open-topic")?.addEventListener("click", () => $("#topic-toggle")?.click());
@@ -271,7 +344,7 @@ function initPractice() {
 
       if (stage === "think") {
         if (thinkHost && approach) {
-          thinkStagePlayer = mountApproachPlayer({ container: thinkHost, approach });
+          thinkStagePlayer = mountApproachPlayer({ container: thinkHost, approach, problem, topic });
         } else if (thinkHost) {
           thinkHost.innerHTML = `<p class="solve-copy">${escapeHTML(topic.summary || problem.title)}</p>`;
         }
@@ -299,7 +372,43 @@ function initPractice() {
     return `topic.html?topic=${encodeURIComponent(topic.id)}&step=${encodeURIComponent(match.id)}`;
   }
 
+  function switchRoundMode(mode) {
+    if (!followUp || (mode !== "worked" && mode !== "similar")) return;
+    roundMode = mode;
+    const item = activeChallenge();
+    starter = challengeStarter(item);
+    draftKey = challengeDraftKey(item);
+    passedHere = mode === "worked" ? isSolved(problem.id) : isSimilarSolved();
+    lastResult = null;
+    if (hintEngine && typeof hintEngine.reset === "function") hintEngine.reset();
+    else hintEngine = new HintEngine({ problem: item, onUpdate: renderHints });
+    renderHead();
+    renderDescription();
+    renderHints();
+    renderPracticeBar();
+    if (editor) {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(draftKey);
+      } catch {
+        saved = null;
+      }
+      editor.setValue(saved || starter);
+      editor.setSuggestionContext?.(buildSuggestionCtx(item));
+      editor.highlightLine(0);
+    }
+    session?.reset?.();
+    $("#test-summary").innerHTML = "";
+    $("#test-list").innerHTML = "";
+    $("#result-placeholder").hidden = false;
+    $("#result-chip").hidden = true;
+    clearConsole();
+    setEditorStatus(mode === "similar" ? "Similar variation loaded — apply the same logic!" : "Worked example ready.", "");
+  }
+
   function renderHead() {
+    const item = activeChallenge();
+    const totalTests = item.tests?.length || 0;
     const bread = $("#practice-breadcrumbs");
     if (bread) {
       bread.innerHTML = `
@@ -314,12 +423,13 @@ function initPractice() {
     if (stepBadge) stepBadge.innerHTML = modeBadge("practice", lessonStep?.label || "Practice", { compact: true });
     const stepLabel = $("#practice-step-label");
     if (stepLabel) stepLabel.textContent = lessonStep ? `${lessonStep.label} of ${lessonStep.modeTotal} · ${topic.title}` : topic.title;
-    $("#problem-title").textContent = problem.title;
-    const difficulty = String(problem.difficulty || "easy").toLowerCase();
+    $("#problem-title").textContent = item.title;
+    const difficulty = String(item.difficulty || "easy").toLowerCase();
     const difficultyBadge = $("#problem-difficulty");
     difficultyBadge.className = `badge-difficulty ${difficultyClass(difficulty)}`;
     difficultyBadge.textContent = difficultyLabel(difficulty);
-    $("#problem-solved").hidden = !isSolved(problem.id);
+    const doneThisRound = roundMode === "similar" ? isSimilarSolved() : isSolved(problem.id);
+    $("#problem-solved").hidden = !doneThisRound;
 
     const metaHost = $("#practice-meta");
     if (metaHost) {
@@ -342,24 +452,37 @@ function initPractice() {
     $("#problem-position").textContent = `${Math.max(1, neighbours.index + 1)} / ${neighbours.total}`;
     $("#result-runtime").textContent = "Not run yet";
     $("#practice-engine").textContent = engineInfo.label;
-    $("#hint-count").textContent = String(hintEngine?.hints?.length || problem.hints?.length || 4);
+    $("#hint-count").textContent = String(hintEngine?.hints?.length || item.hints?.length || 4);
     const barTitle = $("#lesson-bar-title");
-    if (barTitle) barTitle.textContent = problem.title;
+    if (barTitle) barTitle.textContent = item.title;
     const barCap = $("#lesson-bar-caption");
     if (barCap) barCap.textContent = `${lessonStep?.label || "Practice"} · ${topic.title}`;
   }
 
   function renderDescription() {
-    const prompt = asArray(problem.prompt || "").filter(Boolean);
-    const examples = problem.examples || [];
-    const constraints = problem.constraints || [];
+    const item = activeChallenge();
+    const prompt = asArray(item.prompt || "").filter(Boolean);
+    const examples = item.examples || [];
+    const constraints = item.constraints || item.rules || [];
     const hasApproach = Boolean(getApproach(problem.id, problem));
+    const roundTabsHtml = followUp
+      ? `<div class="practice-round-bar" role="tablist" aria-label="Practice step mode">
+          <button class="practice-round-btn${roundMode === "worked" ? " is-active" : ""}${isSolved(problem.id) ? " is-done" : ""}" type="button" data-round-pick="worked">
+            ${isSolved(problem.id) ? icon("check-circle", 13) : icon("play", 12)} 1. Same as animation
+          </button>
+          <button class="practice-round-btn${roundMode === "similar" ? " is-active" : ""}${isSimilarSolved() ? " is-done" : ""}" type="button" data-round-pick="similar">
+            ${isSimilarSolved() ? icon("check-circle", 13) : icon("code", 12)} 2. Similar challenge
+          </button>
+        </div>
+        ${roundMode === "similar" ? `<div class="practice-round-note">${escapeHTML(item.twistNote || "Same logic you just solved — check the small twist carefully!")}</div>` : ""}`
+      : "";
     $("#problem-description").innerHTML = `
+      ${roundTabsHtml}
       ${
         hasApproach
           ? `<div class="solve-help-actions">
               <button class="approach-inline-btn" type="button" id="open-approach">
-                ${icon("play", 12)} See how to think about this problem
+                ${icon("play", 12)} See worked animation &amp; code
               </button>
               <button class="topic-inline-btn" type="button" id="open-topic-review">
                 ${icon("book", 12)} Review ${escapeHTML(topic.title)}
@@ -372,7 +495,7 @@ function initPractice() {
             </div>`
       }
       <div class="problem-statement">
-        ${prompt.map((paragraph) => `<p>${paragraph}</p>`).join("")}
+        ${prompt.map((paragraph) => `<p>${formatInlineCode(paragraph)}</p>`).join("")}
       </div>
       ${examples.length
         ? `<div class="problem-section">
@@ -384,7 +507,7 @@ function initPractice() {
                       <div class="example-head">Example ${index + 1}</div>
                       <div class="example-body">
                         <div><b>Input:</b> ${escapeHTML(String(example.input))}</div>
-                        <div><b>Output:</b> <span class="out">${escapeHTML(String(example.output))}</span></div>
+                        <div><b>Output:</b> ${renderExampleValueHtml(example.output)}</div>
                         ${example.note ? `<div><b>Note:</b> ${escapeHTML(String(example.note))}</div>` : ""}
                       </div>
                     </div>`
@@ -395,17 +518,24 @@ function initPractice() {
       }
       ${constraints.length
         ? `<div class="problem-section">
-              <div class="problem-section-title">${icon("shield", 12)} Constraints</div>
-              <ul class="constraint-list">${constraints.map((constraint) => `<li>${escapeHTML(constraint)}</li>`).join("")}</ul>
+              <div class="problem-section-title">${icon("shield", 12)} Rules</div>
+              <ul class="constraint-list">${constraints.map((constraint) => `<li>${formatInlineCode(constraint)}</li>`).join("")}</ul>
             </div>`
         : ""
       }
       <div class="problem-hint-note">
         ${icon("lightbulb", 16)}
-        <div><strong>Need a nudge?</strong> Hints live in the Companion drawer so the statement stays readable.
+        <div><strong>Need a hint?</strong> View step-by-step hints anytime.
           <button class="btn-link" type="button" data-companion-open>Open hints ${icon("arrow-right", 12)}</button>
         </div>
       </div>`;
+
+    $$("[data-round-pick]", $("#problem-description")).forEach((btn) => {
+      btn.addEventListener("click", () => switchRoundMode(btn.dataset.roundPick));
+    });
+    $("#open-approach")?.addEventListener("click", () => openApproachModal());
+    $("#open-topic-review")?.addEventListener("click", () => openTopicModal());
+    bindCompanionOpeners();
   }
 
   function setupEditor() {
@@ -434,6 +564,7 @@ function initPractice() {
       parent: host,
       value: savedDraft || starter,
       theme: currentTheme(),
+      suggestionContext: buildSuggestionCtx(activeChallenge()),
       onChange: (value) => {
         setEditorStatus("Unsaved changes", "warn");
         $("#result-runtime").textContent = lastResult ? "Code changed — run again" : "Not run yet";
@@ -448,7 +579,7 @@ function initPractice() {
 
   function createCodeEditorDone() {
     toggleRunButtons(false);
-    setEditorStatus("Ready · 4-space auto-indent active.", "");
+    setEditorStatus("Ready · auto-indent & inline suggestions active (Tab to accept).", "");
   }
 
   function setEditorStatus(message, tone = "") {
@@ -636,8 +767,9 @@ function initPractice() {
     const open = () => {
       approachModalPlayer?.destroy();
       overlay.hidden = false;
-      approachModalPlayer = mountApproachPlayer({ container: host, approach });
+      approachModalPlayer = mountApproachPlayer({ container: host, approach, problem, topic });
     };
+    openApproachModal = open;
     const close = () => {
       overlay.hidden = true;
       approachModalPlayer?.destroy();
@@ -776,6 +908,7 @@ function initPractice() {
       renderContent();
       overlay.hidden = false;
     };
+    openTopicModal = open;
 
     const close = () => {
       overlay.hidden = true;
@@ -798,25 +931,55 @@ function initPractice() {
   }
 
   function showCompletion({ durationMs, firstSolve, previousStreak }) {
+    const item = activeChallenge();
+    const totalTests = item.tests?.length || 0;
     const streak = streakInfo();
     const next = nextTarget || { href: "roadmap.html", label: "Back to roadmap" };
     const learned = (topic.keyPoints || []).slice(0, 2);
-    $("#completion-title").textContent = firstSolve ? "Every test passed." : "Every test passed again.";
-    $("#completion-copy").textContent = firstSolve
-      ? "The solve is saved and this practice step is complete."
-      : "The solve was already saved. Your lesson step is still complete.";
+    const hasFollowUpReady = Boolean(followUp && roundMode === "worked");
+
+    if (hasFollowUpReady) {
+      $("#completion-title").textContent = "Nice! Worked example passed.";
+      $("#completion-copy").textContent = `Next up: practice "${followUp.title}" — same idea, small twist.`;
+    } else if (followUp && roundMode === "similar") {
+      $("#completion-title").textContent = "Both worked & similar problems solved!";
+      $("#completion-copy").textContent = "You wrote the example AND solved the practice twist cleanly.";
+    } else {
+      $("#completion-title").textContent = firstSolve ? "Every test passed." : "Every test passed again.";
+      $("#completion-copy").textContent = firstSolve
+        ? "The solve is saved and this practice step is complete."
+        : "The solve was already saved. Your lesson step is still complete.";
+    }
+
     $("#completion-stats").innerHTML = `
       <div><b>${escapeHTML(formatDuration(durationMs))}</b><span>time on this problem</span></div>
       <div><b>${totalTests}/${totalTests}</b><span>tests passing</span></div>
       <div><b>${firstSolve && streak.current > previousStreak ? `+${streak.current - previousStreak}` : streak.current}</b><span>day streak</span></div>`;
-    $("#completion-learned").innerHTML = (learned.length ? learned : [problem.title, topic.tagline])
-      .map((item) => `<li>${escapeHTML(item)}</li>`)
+    $("#completion-learned").innerHTML = (learned.length ? learned : [item.title, topic.tagline])
+      .map((entry) => `<li>${escapeHTML(entry)}</li>`)
       .join("");
-    $("#completion-next").href = next.href;
-    $("#completion-next").textContent = next.label;
+
+    const actionsWrap = $(".completion-actions");
+    if (actionsWrap) {
+      if (hasFollowUpReady) {
+        actionsWrap.innerHTML = `
+          <a class="btn btn-ghost btn-sm" id="completion-next" href="${escapeHTML(next.href)}">${escapeHTML(next.label)}</a>
+          <button class="btn btn-primary btn-sm" type="button" id="completion-similar">Try similar problem ${icon("arrow-right", 14)}</button>`;
+        $("#completion-similar")?.addEventListener("click", () => {
+          closeCompletion();
+          switchRoundMode("similar");
+        });
+      } else {
+        actionsWrap.innerHTML = `
+          <button class="btn btn-ghost btn-sm" type="button" id="completion-stay">Keep coding</button>
+          <a class="btn btn-primary btn-sm" id="completion-next" href="${escapeHTML(next.href)}">${escapeHTML(next.label)}</a>`;
+        $("#completion-stay")?.addEventListener("click", closeCompletion);
+      }
+    }
+
     $("#completion-overlay").hidden = false;
     document.body.classList.add("completion-open");
-    $("#completion-next").focus({ preventScroll: true });
+    (hasFollowUpReady ? $("#completion-similar") : $("#completion-next"))?.focus({ preventScroll: true });
   }
 
   function setupSession() {
@@ -843,11 +1006,13 @@ function initPractice() {
   }
 
   function firstTest() {
-    return problem.tests?.[0] || { args: [], expected: undefined };
+    const item = activeChallenge();
+    return item.tests?.[0] || { args: [], expected: undefined };
   }
 
   async function traceCode() {
     if (!editor || running) return;
+    const item = activeChallenge();
     running = true;
     toggleRunButtons(true);
     setEditorStatus("Building a trace…", "warn");
@@ -855,8 +1020,8 @@ function initPractice() {
     try {
       const test = firstTest();
       const result = executePython(editor.getValue(), {
-        functionName: problem.functionName,
-        args: test.args,
+        functionName: item.functionName || null,
+        args: test.args || [],
         collectEvents: true,
         maxEvents: 1600,
         maxSteps: 80000,
@@ -916,15 +1081,16 @@ function initPractice() {
     clearConsole();
 
     try {
-      const tests = problem.tests?.length ? problem.tests : [firstTest()];
+      const item = activeChallenge();
+      const tests = item.tests?.length ? item.tests : [firstTest()];
       const results = [];
       let firstRun = null;
 
       for (let index = 0; index < tests.length; index += 1) {
         const test = tests[index];
         const result = executePython(editor.getValue(), {
-          functionName: problem.functionName,
-          args: test.args,
+          functionName: item.functionName || null,
+          args: test.args || [],
           collectEvents: index === 0,
           maxEvents: 1600,
           maxSteps: 80000,
@@ -934,12 +1100,13 @@ function initPractice() {
           results.push({ test, index, status: "fail", error: result.error, actual: null });
           continue;
         }
-        const equal = problem.check === "unordered" ? unorderedEqual(result.value, test.expected) : deepEqual(result.value, test.expected);
+        const actualVal = item.compareMode === "stdout" ? String(result.output || "").trimEnd() : result.value;
+        const equal = item.check === "unordered" ? unorderedEqual(actualVal, test.expected) : deepEqual(actualVal, test.expected);
         results.push({
           test,
           index,
           status: equal ? "pass" : "fail",
-          actual: result.value,
+          actual: actualVal,
           durationMs: result.durationMs,
         });
       }
@@ -961,22 +1128,37 @@ function initPractice() {
       if (allPassed) {
         setEditorStatus(`All ${tests.length} tests passed.`, "mint");
         $("#problem-solved").hidden = false;
-        const wasSolved = isSolved(problem.id);
+        const wasSolved = roundMode === "similar" ? isSimilarSolved() : isSolved(problem.id);
         const previousStreak = streakInfo().current;
-        if (!wasSolved) {
-          try {
-            await recordSolve(problem, { language: "python", hintsUsed: hintEngine?.used || 0, runtimeMs: firstRun?.durationMs });
-            refreshAppHeader("practice");
-            $("#problem-solved").hidden = false;
-            toast("Solved. Your roadmap and streak just moved forward.", "success", 3800);
-          } catch (error) {
-            toast("Tests passed, but the solve could not be saved yet.", "warn");
-            console.warn(error);
-          }
+        if (roundMode === "similar") {
+          markSimilarSolved();
+          renderDescription();
+          toast("Both worked and similar challenges mastered!", "success", 3800);
+          passedHere = true;
+          nextTarget = resolveNextTarget();
+          renderPracticeBar();
+          showCompletion({
+            durationMs: Date.now() - practiceStartedAt,
+            firstSolve: !wasSolved,
+            previousStreak,
+          });
         } else {
-          toast("All tests pass. Nice re-solve.", "success");
+          if (!wasSolved) {
+            try {
+              await recordSolve(problem, { language: "python", hintsUsed: hintEngine?.used || 0, runtimeMs: firstRun?.durationMs });
+              refreshAppHeader("practice");
+              $("#problem-solved").hidden = false;
+              renderDescription();
+              toast("Solved. Your roadmap and streak just moved forward.", "success", 3800);
+            } catch (error) {
+              toast("Tests passed, but the solve could not be saved yet.", "warn");
+              console.warn(error);
+            }
+          } else {
+            toast("All tests pass. Nice re-solve.", "success");
+          }
+          await finalizeLessonPass(firstRun, previousStreak, !wasSolved);
         }
-        await finalizeLessonPass(firstRun, previousStreak, !wasSolved);
       } else {
         try {
           recordAttempt(problem, { language: "python", runtimeMs: firstRun?.durationMs });
@@ -1081,19 +1263,110 @@ function initPractice() {
     return { href: "roadmap.html", label: "Back to roadmap" };
   }
 
+  function renderActualLineWithDiff(expLine, actLine) {
+    if (expLine === actLine) return `<span class="diff-line-ok">${escapeHTML(actLine) || "&nbsp;"}</span>`;
+    if (expLine && actLine && expLine.startsWith(actLine)) {
+      const missing = expLine.slice(actLine.length);
+      return `<span class="diff-line-bad">${escapeHTML(actLine)}<span class="diff-missing" title="Missing at end of line">+ missing ${escapeHTML(JSON.stringify(missing))}</span></span>`;
+    }
+    if (expLine && actLine && actLine.startsWith(expLine)) {
+      const keep = escapeHTML(expLine);
+      const extra = escapeHTML(actLine.slice(expLine.length));
+      return `<span class="diff-line-bad">${keep}<mark class="diff-extra">${extra}</mark></span>`;
+    }
+    let pre = 0;
+    while (pre < expLine.length && pre < actLine.length && expLine[pre] === actLine[pre]) pre += 1;
+    if (pre > 0) {
+      return `<span class="diff-line-bad">${escapeHTML(actLine.slice(0, pre))}<mark class="diff-extra">${escapeHTML(actLine.slice(pre) || " ")}</mark></span>`;
+    }
+    return `<span class="diff-line-bad">${escapeHTML(actLine)}</span>`;
+  }
+
+  function formatTestComparisonHtml(result) {
+    const expVal = result.test.expected;
+    const isStdout = activeChallenge()?.compareMode === "stdout";
+    if (result.error) {
+      const kind = result.error?.kind === "parse" ? "SyntaxError" : "RuntimeError";
+      const line = Number(result.error?.line) || 0;
+      const msg = String(result.error?.message || "Execution failed.");
+      const tip =
+        result.error?.kind === "parse"
+          ? "Check quotes, parentheses, colons (:), and 4-space indentation."
+          : "Check variable names, types, and operations before printing or returning.";
+      return `
+        <div class="test-error-card">
+          <div class="test-error-head">
+            <span class="test-err-kind">${escapeHTML(kind)}</span>
+            ${line ? `<span class="test-err-line">Line ${line}</span>` : ""}
+          </div>
+          <div class="test-err-msg">${escapeHTML(msg)}</div>
+          <div class="test-err-tip">${tip}</div>
+        </div>
+        <div class="test-diff-grid is-single">
+          <div class="test-diff-pane is-expected">
+            <span class="test-diff-label">Expected ${isStdout ? "Screen" : "Output"}</span>
+            ${typeof expVal === "string" && (expVal.includes("\n") || isStdout) ? `<pre class="test-screen-pre">${escapeHTML(expVal)}</pre>` : `<code class="test-diff-code">${escapeHTML(formatValue(expVal))}</code>`}
+          </div>
+        </div>`;
+    }
+
+    const actVal = result.actual;
+    if (typeof expVal === "string" && typeof actVal === "string") {
+      const expHasNewline = expVal.includes("\n") || actVal.includes("\n") || isStdout;
+      if (expHasNewline) {
+        const expLines = expVal.split("\n");
+        const actLines = actVal === "" ? [] : actVal.split("\n");
+        const onlySpaceDiff = expVal.trim() === actVal.trim() && expVal !== actVal;
+        const lineCount = Math.max(expLines.length, actLines.length);
+        const renderedActLines = [];
+        for (let i = 0; i < lineCount; i += 1) {
+          if (i >= actLines.length) {
+            renderedActLines.push(`<span class="diff-missing-line">+ missing line ${i + 1}: ${escapeHTML(expLines[i])}</span>`);
+          } else {
+            renderedActLines.push(renderActualLineWithDiff(expLines[i] ?? "", actLines[i]));
+          }
+        }
+        return `
+          ${onlySpaceDiff ? `<div class="test-diff-note">Almost matches — check trailing spaces or blank lines.</div>` : ""}
+          <div class="test-diff-grid">
+            <div class="test-diff-pane is-expected">
+              <span class="test-diff-label">Expected Screen</span>
+              <pre class="test-screen-pre">${escapeHTML(expVal)}</pre>
+            </div>
+            <div class="test-diff-pane is-actual">
+              <span class="test-diff-label">Your Screen</span>
+              ${actVal === "" ? `<div class="test-diff-empty">(nothing printed yet)</div>` : `<pre class="test-screen-pre">${renderedActLines.join("\n")}</pre>`}
+            </div>
+          </div>`;
+      }
+    }
+
+    return `
+      <div class="test-diff-grid">
+        <div class="test-diff-pane is-expected">
+          <span class="test-diff-label">Expected</span>
+          <code class="test-diff-code">${escapeHTML(formatValue(expVal))}</code>
+        </div>
+        <div class="test-diff-pane is-actual">
+          <span class="test-diff-label">Received</span>
+          <code class="test-diff-code">${escapeHTML(formatValue(actVal))}</code>
+        </div>
+      </div>`;
+  }
+
   function renderTestResults(results, allPassed) {
     const passed = results.filter((result) => result.status === "pass").length;
     $("#test-summary").innerHTML = `
       <div class="test-summary ${allPassed ? "is-pass" : "is-fail"}">
         ${icon(allPassed ? "check-circle" : "info", 15)}
         <b>${allPassed ? "All tests passed" : `${passed} of ${results.length} tests passed`}</b>
-        <span>${allPassed ? "Your solution matches every expected output." : "Check the first failing test, then trace it below."}</span>
+        <span>${allPassed ? "Your solution matches every expected output." : "Compare expected vs your output below, then adjust your code."}</span>
         <span class="test-summary-counts"><b>${passed}</b> pass · <b>${results.length - passed}</b> fail</span>
       </div>`;
     $("#test-list").innerHTML = results
       .map((result) => {
         const testNumber = result.index + 1;
-        const input = formatArgs(result.test.args);
+        const input = result.test.args?.length ? formatArgs(result.test.args) : "(run script)";
         if (result.status === "pass") {
           return `
             <div class="test-item is-pass">
@@ -1105,15 +1378,13 @@ function initPractice() {
               <span class="test-badge">Passed</span>
             </div>`;
         }
-        const expected = formatValue(result.test.expected);
-        const actual = result.error ? errorText(result.error, true) : formatValue(result.actual);
         return `
           <div class="test-item is-fail">
             ${icon("close", 15)}
             <div class="test-copy">
               <strong>Test ${testNumber}</strong>
               <span class="test-meta">input: ${escapeHTML(input)}</span>
-              <div class="test-expected">Expected: ${escapeHTML(expected)}<br />Received: ${escapeHTML(actual)}</div>
+              ${formatTestComparisonHtml(result)}
             </div>
             <span class="test-badge">${result.error ? "Error" : "Failed"}</span>
           </div>`;

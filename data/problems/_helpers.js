@@ -82,9 +82,9 @@ export function hints(nudge, technique, pseudo, code) {
 
 export function examplesFrom(tests) {
   return tests.slice(0, 3).map((test) => ({
-    input: test.args
-      .map((arg) => JSON.stringify(arg))
-      .join(", "),
+    input: test.args?.length
+      ? test.args.map((arg) => JSON.stringify(arg)).join(", ")
+      : "(no inputs — just run)",
     output: JSON.stringify(test.expected),
     note: test.note || "",
   }));

@@ -30,6 +30,7 @@ jobs:
         run: |
           node scripts_test.mjs
           node scripts_query_audit.mjs
+          node scripts_scene_audit.mjs
 
       - name: Syntax check ES modules
         run: |

@@ -205,7 +205,7 @@ function initLesson() {
     watchPlayer = createWatchPlayer({
       container: stageHosts.watch,
       lesson: media,
-      topic: { level: topic.level, title: topic.title },
+      topic,
       initialScene: Number.isFinite(initialScene) ? initialScene : 0,
       onComplete: () => {
         const next = nextStepAfter(step);
@@ -407,7 +407,7 @@ function initLesson() {
     const approach = getApproach(problem.id, problem);
     if (approach && approachHost) {
       if (fallbackShell) fallbackShell.hidden = true;
-      approachPlayer = mountApproachPlayer({ container: approachHost, approach });
+      approachPlayer = mountApproachPlayer({ container: approachHost, approach, problem: primaryProblem, topic });
     } else {
       if (approachHost) approachHost.innerHTML = "";
       if (fallbackShell) fallbackShell.hidden = false;
