@@ -1,12 +1,12 @@
-import { initAppPage } from "../app.js";
+import { initAppPage } from "../app.js?v=20261211c";
 import { getTopic } from "../../../data/catalog.js";
 import {
   activateTestEntitlement,
   clearTestEntitlement,
   getEntitlement,
   isValidCodeSyntax,
-} from "../../../firebase/premium.js";
-import { PREMIUM_CONFIG } from "../../../firebase/premium-config.js";
+} from "../../../firebase/premium.js?v=20261211c";
+import { PREMIUM_CONFIG } from "../../../firebase/premium-config.js?v=20261211c";
 import { activeTrack } from "../track-context.js";
 import { $, escapeHTML, getParam, icon, toast } from "../utils.js";
 

@@ -15,13 +15,13 @@ import {
   readGitHubQueue,
   readLastGitHubUpdate,
   saveGitHubAuth,
-} from "./github/api.js";
+} from "./github/api.js?v=20261211c";
 import {
   connectGitHubWithToken,
   createProfileRepo,
   detectProfileRepo,
   ensureGhPagesBranchAndPages,
-} from "./github/connect.js";
+} from "./github/connect.js?v=20261211c";
 import {
   ALGOVERSE_END,
   ALGOVERSE_START,
@@ -32,12 +32,12 @@ import {
   buildProfileSection,
   buildProfileWorkflowYml,
   mergeProfileReadme,
-} from "./github/profile-readme.js";
+} from "./github/profile-readme.js?v=20261211c";
 import {
   computeHeatmapMetrics,
   heatmapLevel,
   renderProfileStatsSvg,
-} from "./github/render-profile-svg.js";
+} from "./github/render-profile-svg.js?v=20261211c";
 import {
   buildProblemFilePath,
   flushGitHubRetryQueue,
@@ -46,9 +46,9 @@ import {
   markAutoProfileSynced,
   pushSolvedProblem,
   syncProfileToGitHub,
-} from "./github/sync.js";
-import { isValidCodeSyntax } from "./firebase/premium.js";
-import { sanitizeGithub } from "./firebase/firestore.js";
+} from "./github/sync.js?v=20261211c";
+import { isValidCodeSyntax } from "./firebase/premium.js?v=20261211c";
+import { sanitizeGithub } from "./firebase/firestore.js?v=20261211c";
 
 function createMemoryStorage() {
   const map = new Map();

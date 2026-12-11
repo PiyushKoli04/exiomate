@@ -1,13 +1,13 @@
 import { getTrack } from "../../data/catalog.js";
-import { getProfile, getSolved, saveProfile } from "../../firebase/firestore.js";
-import { can as canFeature, getEntitlementSync, requirePremium } from "../../firebase/premium.js";
+import { getProfile, getSolved, saveProfile } from "../../firebase/firestore.js?v=20261211c";
+import { can as canFeature, getEntitlementSync, requirePremium } from "../../firebase/premium.js?v=20261211c";
 import {
   GitHubApiError,
   readGitHubAuth,
   readGitHubQueue,
   readLastGitHubUpdate,
   recordLastGitHubUpdate,
-} from "../../github/api.js";
+} from "../../github/api.js?v=20261211c";
 import {
   checkPagesStatus,
   connectGitHubOAuth,
@@ -15,14 +15,14 @@ import {
   createProfileRepo,
   detectProfileRepo,
   disconnectGitHub,
-} from "../../github/connect.js";
-import { buildProfileSection, publicProfileLink } from "../../github/profile-readme.js";
-import { renderProfileStatsSvg } from "../../github/render-profile-svg.js";
+} from "../../github/connect.js?v=20261211c";
+import { buildProfileSection, publicProfileLink } from "../../github/profile-readme.js?v=20261211c";
+import { renderProfileStatsSvg } from "../../github/render-profile-svg.js?v=20261211c";
 import {
   flushGitHubRetryQueue,
   resolveProgressRepoName,
   syncProfileToGitHub,
-} from "../../github/sync.js";
+} from "../../github/sync.js?v=20261211c";
 import { activeTrack } from "./track-context.js";
 import { escapeHTML, formatDate, formatRelative, icon, toast, wireAvatarFallbacks } from "./utils.js";
 

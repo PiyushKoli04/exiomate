@@ -1,4 +1,4 @@
-import { FIREBASE_VERSION, firebaseConfig, isDemoMode } from "./firebase-config.js";
+import { FIREBASE_VERSION, firebaseConfig, isDemoMode } from "./firebase-config.js?v=20261211c";
 
 const SESSION_KEY = "algoverse:demo-session";
 const ACCOUNTS_KEY = "algoverse:demo-accounts";

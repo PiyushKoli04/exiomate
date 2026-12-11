@@ -1,5 +1,5 @@
-import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js";
-import { loadFirebase } from "./auth.js?v=20261211";
+import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js?v=20261211c";
+import { loadFirebase } from "./auth.js?v=20261211c";
 import { getTrack } from "../data/catalog.js";
 
 const STORE_PREFIX = "algoverse:store:";

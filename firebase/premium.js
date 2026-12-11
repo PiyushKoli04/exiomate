@@ -1,6 +1,6 @@
-import { PREMIUM_CONFIG } from "./premium-config.js";
-import { isDemoMode } from "./firebase-config.js";
-import { getActiveUser, getProfile, loadFirestore } from "./firestore.js";
+import { PREMIUM_CONFIG } from "./premium-config.js?v=20261211c";
+import { isDemoMode } from "./firebase-config.js?v=20261211c";
+import { getActiveUser, getProfile, loadFirestore } from "./firestore.js?v=20261211c";
 
 const CACHE_PREFIX = "algoverse:entitlement:";
 const TEST_ENTITLEMENT_PREFIX = "algoverse:test-entitlement:";

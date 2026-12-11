@@ -1,6 +1,6 @@
-import { initAppPage } from "../app.js";
+import { initAppPage } from "../app.js?v=20261211c";
 import { getPublicTracks, getTrack } from "../../../data/catalog.js";
-import { getProfile, getSolvedIds, saveProfile } from "../../../firebase/firestore.js";
+import { getProfile, getSolvedIds, saveProfile } from "../../../firebase/firestore.js?v=20261211c";
 import { trackLessonStates } from "../lesson-state.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId } from "../track-context.js";
 import { $, escapeHTML, icon, toast } from "../utils.js";

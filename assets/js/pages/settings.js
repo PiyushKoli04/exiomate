@@ -1,5 +1,5 @@
-import { initAppPage, refreshAppHeader } from "../app.js";
-import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js?v=20261211";
+import { initAppPage, refreshAppHeader } from "../app.js?v=20261211c";
+import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js?v=20261211c";
 import {
   changeUsername,
   exportData,
@@ -7,8 +7,8 @@ import {
   resetProgress,
   saveProfile,
   syncNow,
-} from "../../../firebase/firestore.js";
-import { mountPublicDefaultNotice } from "../github-ui.js";
+} from "../../../firebase/firestore.js?v=20261211c";
+import { mountPublicDefaultNotice } from "../github-ui.js?v=20261211c";
 import {
   $,
   $$,

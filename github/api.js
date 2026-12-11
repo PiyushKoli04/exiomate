@@ -14,6 +14,10 @@ export class GitHubApiError extends Error {
   }
 }
 
+export function isGitHubApiError(err) {
+  return Boolean(err && (err instanceof GitHubApiError || err.name === "GitHubApiError"));
+}
+
 function resolveStorage(storage) {
   if (storage) return storage;
   try {

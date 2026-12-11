@@ -6,7 +6,7 @@ import {
   signIn,
   signInWithGoogle,
   signUp,
-} from "../../../firebase/auth.js?v=20261211";
+} from "../../../firebase/auth.js?v=20261211c";
 import { $, $$, getParam, icon, initTheme, toast } from "../utils.js";
 
 initTheme();

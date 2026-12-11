@@ -1,4 +1,4 @@
-import { computeHeatmapMetrics } from "./render-profile-svg.js";
+import { computeHeatmapMetrics } from "./render-profile-svg.js?v=20261211c";
 
 export const ALGOVERSE_START = "<!-- ALGOVERSE:START -->";
 export const ALGOVERSE_END = "<!-- ALGOVERSE:END -->";

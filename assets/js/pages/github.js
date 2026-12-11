@@ -1,14 +1,14 @@
 import { getPublicTracks } from "../../../data/catalog.js";
-import { getProfile, saveProfile } from "../../../firebase/firestore.js";
-import { getEntitlement } from "../../../firebase/premium.js";
+import { getProfile, saveProfile } from "../../../firebase/firestore.js?v=20261211c";
+import { getEntitlement } from "../../../firebase/premium.js?v=20261211c";
 import {
   readGitHubAuth,
   readGitHubQueue,
   readLastGitHubUpdate,
-} from "../../../github/api.js";
-import { resolveProgressRepoName } from "../../../github/sync.js";
-import { initAppPage } from "../app.js";
-import { mountGitHubCard } from "../github-ui.js";
+} from "../../../github/api.js?v=20261211c";
+import { resolveProgressRepoName } from "../../../github/sync.js?v=20261211c";
+import { initAppPage } from "../app.js?v=20261211c";
+import { mountGitHubCard } from "../github-ui.js?v=20261211c";
 import { activeTrack } from "../track-context.js";
 import { $, escapeHTML, formatDate, formatRelative, icon, toast } from "../utils.js";
 

@@ -1,5 +1,5 @@
-import { getProfile, getSolvedIds, saveProfile } from "../../firebase/firestore.js";
-import { can as canFeature } from "../../firebase/premium.js";
+import { getProfile, getSolvedIds, saveProfile } from "../../firebase/firestore.js?v=20261211c";
+import { can as canFeature } from "../../firebase/premium.js?v=20261211c";
 import {
   buildLessonState,
   firstContinueInTrack,

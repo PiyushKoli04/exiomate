@@ -9,8 +9,8 @@ import {
   readGitHubQueue,
   recordLastGitHubUpdate,
   removeGitHubQueueItem,
-} from "./api.js";
-import { checkPagesStatus, ensureGhPagesBranchAndPages } from "./connect.js";
+} from "./api.js?v=20261211c";
+import { checkPagesStatus, ensureGhPagesBranchAndPages } from "./connect.js?v=20261211c";
 import {
   PROFILE_BUILD_SCRIPT_PATH,
   PROFILE_DATA_PATH,
@@ -22,8 +22,8 @@ import {
   buildProfileWorkflowYml,
   mergeProfileReadme,
   publicProfileLink,
-} from "./profile-readme.js";
-import { renderProfileStatsSvg } from "./render-profile-svg.js";
+} from "./profile-readme.js?v=20261211c";
+import { renderProfileStatsSvg } from "./render-profile-svg.js?v=20261211c";
 
 export const AUTO_PROFILE_DEBOUNCE_MS = 3 * 60 * 1000;
 const AUTO_SYNC_STAMP_PREFIX = "algoverse:github-auto-ts:";

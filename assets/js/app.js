@@ -1,7 +1,7 @@
-import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js?v=20261211";
-import { getProfile, getSolved, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js";
-import { hasGitHubAuth, readGitHubQueue } from "../../github/api.js";
-import { flushGitHubRetryQueue } from "../../github/sync.js";
+import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js?v=20261211c";
+import { getProfile, getSolved, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js?v=20261211c";
+import { hasGitHubAuth, readGitHubQueue } from "../../github/api.js?v=20261211c";
+import { flushGitHubRetryQueue } from "../../github/sync.js?v=20261211c";
 import { getPublicTracks } from "../../data/catalog.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId, syncActiveTrackFromProfile } from "./track-context.js";
 import { avatarMarkup, escapeHTML, icon, initTheme, toast, wireAvatarFallbacks } from "./utils.js";

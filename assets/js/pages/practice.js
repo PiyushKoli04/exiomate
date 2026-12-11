@@ -1,13 +1,13 @@
-import { initAppPage, refreshAppHeader } from "../app.js";
+import { initAppPage, refreshAppHeader } from "../app.js?v=20261211c";
 import { getProblem, getProblemNeighbours, getTopic } from "../../../data/catalog.js";
 import { getApproach } from "../../../data/approaches.js";
 import { lessonWatch } from "../../../data/lessons.js";
 import { mountApproachPlayer } from "../approach-player.js";
 import { createWatchPlayer } from "../watch-player.js";
-import { getProfile, getSolved, isSolved, recordAttempt, recordHintUsage, recordSolve, saveProfile, streakInfo } from "../../../firebase/firestore.js";
-import { can as canFeature } from "../../../firebase/premium.js";
-import { readGitHubAuth } from "../../../github/api.js";
-import { handleAutoPushAfterSolve, pushSolvedProblem } from "../../../github/sync.js";
+import { getProfile, getSolved, isSolved, recordAttempt, recordHintUsage, recordSolve, saveProfile, streakInfo } from "../../../firebase/firestore.js?v=20261211c";
+import { can as canFeature } from "../../../firebase/premium.js?v=20261211c";
+import { readGitHubAuth } from "../../../github/api.js?v=20261211c";
+import { handleAutoPushAfterSolve, pushSolvedProblem } from "../../../github/sync.js?v=20261211c";
 import { deepEqual, executePython, unorderedEqual } from "../../../core/interpreter.js";
 import { ExecutionSession } from "../../../core/execution-manager.js";
 import { ENGINE_INFO, resolveEngineName } from "../../../engines/index.js";
@@ -24,7 +24,7 @@ import {
   nextTopic,
   premiumHref,
   saveLessonCurrent,
-} from "../lesson-flow.js";
+} from "../lesson-flow.js?v=20261211c";
 import { modeBadge } from "../lesson-ui.js";
 import { activeTrack } from "../track-context.js";
 import {

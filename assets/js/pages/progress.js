@@ -1,6 +1,6 @@
-import { initAppPage } from "../app.js";
+import { initAppPage } from "../app.js?v=20261211c";
 import { getProblem, getProblemsForTopic } from "../../../data/catalog.js";
-import { getAttempts, getSolved, heatmapCounts, streakInfo } from "../../../firebase/firestore.js";
+import { getAttempts, getSolved, heatmapCounts, streakInfo } from "../../../firebase/firestore.js?v=20261211c";
 import { renderHeatmap } from "../heatmap.js";
 import { activeTrack } from "../track-context.js";
 import { achievementsMarkup, computeAchievements } from "../achievements.js";

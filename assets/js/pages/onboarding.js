@@ -1,7 +1,7 @@
-import { initAppPage } from "../app.js";
+import { initAppPage } from "../app.js?v=20261211c";
 import { getTrack } from "../../../data/catalog.js";
-import { saveProfile } from "../../../firebase/firestore.js";
-import { mountGitHubCard } from "../github-ui.js";
+import { saveProfile } from "../../../firebase/firestore.js?v=20261211c";
+import { mountGitHubCard } from "../github-ui.js?v=20261211c";
 import { setSelectedTrackId } from "../track-context.js";
 import { $, $$, escapeHTML, getParam, icon, toast } from "../utils.js";
 

@@ -1,4 +1,4 @@
-import { initAppPage } from "../app.js";
+import { initAppPage } from "../app.js?v=20261211c";
 import { getProblem } from "../../../data/catalog.js";
 import { activeTrack } from "../track-context.js";
 import {
@@ -7,10 +7,10 @@ import {
   getProfile,
   getPublicProfile,
   saveProfile,
-} from "../../../firebase/firestore.js";
-import { readGitHubAuth } from "../../../github/api.js";
-import { syncProfileToGitHub } from "../../../github/sync.js";
-import { mountPublicDefaultNotice } from "../github-ui.js";
+} from "../../../firebase/firestore.js?v=20261211c";
+import { readGitHubAuth } from "../../../github/api.js?v=20261211c";
+import { syncProfileToGitHub } from "../../../github/sync.js?v=20261211c";
+import { mountPublicDefaultNotice } from "../github-ui.js?v=20261211c";
 import { renderHeatmap } from "../heatmap.js";
 import { achievementsMarkup, computeAchievements } from "../achievements.js";
 import {
