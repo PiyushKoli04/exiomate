@@ -124,6 +124,13 @@ export const QUERIES = {
     where: ["status"],
     orderBy: [{ field: "createdAt", direction: "ASCENDING" }],
   },
+  entitlementByUid: {
+    collection: "entitlements",
+    collectionGroup: "entitlements",
+    scope: "DOCUMENT",
+    where: [],
+    orderBy: [],
+  },
 };
 
 export function getCompositeIndexSpecs() {

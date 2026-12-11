@@ -16,8 +16,9 @@ Everything runs as static files. There is no custom backend: persistence uses Fi
 - Dashboard with streak, roadmap progress, weekly activity, and a daily plan.
 - Local-first progress tracking: optimistic UI, an offline write queue, debounced Firestore sync, and no lost sessions.
 - Progress page with heatmap ranges, topic mastery, difficulty breakdown, accuracy, badges, and recent solves.
-- Public read-only profile page (`profile.html?u=<uid>` or `profile.html?user=<username>`) gated by a per-user public flag.
-- Settings for profile, username, theme, privacy, Companion timing, password reset, sync, export, and reset.
+- Public read-only profile page (`profile.html?u=<uid>` or `profile.html?user=<username>`) public by default on new accounts (toggleable anytime in Settings).
+- GitHub Connect (`GithubAuthProvider` or fine-grained PAT fallback), per-track solved code push, animated `algoverse-stats.svg`, marker-safe profile `README.md` sync, and auto-published static GitHub Pages profile.
+- Settings for profile, username, GitHub sync, privacy, Companion timing, password reset, sync, export, and reset.
 - Automated SEO pipeline (`robots.txt`, `sitemap.xml`, Open Graph, Twitter cards, JSON-LD, and `.github/workflows/seo.yml`).
 - Light and dark themes, with a system-preference option, driven entirely by CSS custom properties.
 
@@ -54,10 +55,29 @@ export const firebaseConfig = {
 };
 ```
 
-6. Publish the Firestore security rules from `firestore.rules` and indexes from `firestore.indexes.json`.
-7. Add your Pages / custom domain (`exiomate.syntaxsyndicate.co.in`) under **Authentication > Settings > Authorized domains**. Google sign-in uses the same domain allowlist; `localhost` is authorized by default for local development.
+- Publish the Firestore security rules from `firestore.rules` and indexes from `firestore.indexes.json`.
+- Add your Pages / custom domain (`exiomate.syntaxsyndicate.co.in`) under **Authentication > Settings > Authorized domains**. Google and GitHub sign-in use the same domain allowlist; `localhost` is authorized by default for local development.
 
 The config is intentionally public: access control lives in Firestore rules, not in hidden keys.
+
+### GitHub OAuth setup (Firebase + GitHub OAuth App)
+
+1. In the **Firebase Console**, open **Authentication > Sign-in method > Add new provider > GitHub** and copy the **Authorization callback URL** Firebase displays (usually `https://<your-project>.firebaseapp.com/__/auth/handler`).
+2. In **GitHub > Settings > Developer settings > OAuth Apps > New OAuth App**:
+   - **Application name**: `EXIOMATE`
+   - **Homepage URL**: `https://exiomate.syntaxsyndicate.co.in` (or your Pages URL)
+   - **Authorization callback URL**: paste the Firebase callback URL from step 1.
+3. Copy the GitHub **Client ID** and **Client secret** into the Firebase GitHub provider form and save.
+4. No GitHub secret is stored in client code: EXIOMATE reads `GithubAuthProvider.credentialFromResult(result)` once at link/sign-in and keeps the token in `localStorage` (`algoverse:github`) only — never in Firestore or URLs.
+5. **Personal Access Token fallback (works in Demo Mode too)**: users can paste a fine-grained PAT (`Contents: Read and write` on their target repo, plus `Workflows` and `Pages: Read and write` if enabling automatic GitHub Pages) in Settings or Onboarding step 4.
+
+### GitHub Profile README & Static Pages Repo Flow
+
+- **Profile README repo (`{login}/{login}`)**: auto-detected via `GET /users/{login}/repos`, or created on explicit single-click confirmation (`POST /user/repos`).
+- **Animated heatmap (`algoverse-stats.svg`)**: static vector heatmap using CSS keyframes matching EXIOMATE's dark/orange Work Activity palette (no JS inside the SVG). Re-synced at push time and embedded via `<img src="https://raw.githubusercontent.com/{login}/{repo}/{branch}/algoverse-stats.svg">`.
+- **Marker preservation**: updates only between `<!-- ALGOVERSE:START -->` and `<!-- ALGOVERSE:END -->` in `README.md`, keeping all hand-written content intact.
+- **Static SEO page on `gh-pages`**: onboarding/sync pushes `algoverse-data.json`, `scripts/build-profile-page.js`, and `.github/workflows/algoverse-profile.yml` (triggered on `algoverse-data.json` pushes using only the workflow run's built-in `GITHUB_TOKEN`) and enables GitHub Pages on `gh-pages`.
+- **Per-track solution repos (`exiomate-<trackId>`)**: separate from `{login}/{login}`; stores solved files cleanly under `<level>-<topic>/<problem-id>.py`. Auto-push is gated behind `firebase/premium.js` (`mode: "test"` in `firebase/premium-config.js`), while manual `"Push to GitHub"` works for every learner.
 
 ### Firestore security rules
 

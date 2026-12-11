@@ -1,5 +1,7 @@
 import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js";
-import { getProfile, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js";
+import { getProfile, getSolved, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js";
+import { hasGitHubAuth, readGitHubQueue } from "../../github/api.js";
+import { flushGitHubRetryQueue } from "../../github/sync.js";
 import { getPublicTracks } from "../../data/catalog.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId, syncActiveTrackFromProfile } from "./track-context.js";
 import { avatarMarkup, escapeHTML, icon, initTheme, toast, wireAvatarFallbacks } from "./utils.js";
@@ -21,6 +23,14 @@ const TABBAR_ITEMS = [
 ];
 
 let appGlobalListenersBound = false;
+let githubRetryScheduled = false;
+
+function scheduleGitHubQueueFlush(profile) {
+  if (githubRetryScheduled || !profile?.uid || !hasGitHubAuth()) return;
+  if (!readGitHubQueue({ uid: profile.uid }).length) return;
+  githubRetryScheduled = true;
+  void flushGitHubRetryQueue({ uid: profile.uid, profile, solved: getSolved() }).catch(() => {});
+}
 
 function nextTarget() {
   const file = window.location.pathname.split("/").pop() || "dashboard.html";
@@ -421,6 +431,7 @@ export async function initAppPage({ active = "dashboard", auth = true, skipOnboa
         if (mountHeader) mountAppHeader(active);
         document.body.classList.add("is-ready");
         clearBootMask();
+        scheduleGitHubQueueFlush(profile);
 
         if (!isDemo()) {
           void (async () => {
@@ -489,6 +500,7 @@ export async function initAppPage({ active = "dashboard", auth = true, skipOnboa
       if (mountHeader) mountAppHeader(active);
       document.body.classList.add("is-ready");
       clearBootMask();
+      scheduleGitHubQueueFlush(profile);
       return { user, profile: getProfile(), demo: isDemo(), cached: false };
     }
 

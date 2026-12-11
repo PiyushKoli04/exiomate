@@ -8,6 +8,8 @@ import {
   saveProfile,
   syncNow,
 } from "../../../firebase/firestore.js";
+import { getEntitlement } from "../../../firebase/premium.js";
+import { mountGitHubCard, mountPublicDefaultNotice } from "../github-ui.js";
 import {
   $,
   $$,
@@ -49,6 +51,29 @@ function initSettings({ user, profile: bootProfile, demo }) {
   paintProfile();
   paintPrivacy();
   paintSyncStatus();
+
+  const renderNotice = () =>
+    mountPublicDefaultNotice($("#settings-public-notice"), {
+      profile,
+      onChange: (updated) => {
+        profile = updated;
+        paintPrivacy();
+      },
+    });
+  renderNotice();
+
+  const ghController = mountGitHubCard($("#github"), {
+    profile,
+    demo: demoMode,
+    onProfileUpdated: (updated) => {
+      profile = updated;
+      paintProfile();
+    },
+  });
+  getEntitlement({ force: false }).then(() => ghController?.refresh?.()).catch(() => {});
+  window.addEventListener("algoverse:github-changed", () => ghController?.refresh?.());
+  window.addEventListener("algoverse:github-auth-lost", () => ghController?.refresh?.());
+  window.addEventListener("algoverse:entitlement-changed", () => ghController?.refresh?.());
 
   const idleThreshold = readIdleThreshold();
   ensureIdleOption(idleThreshold);
@@ -92,6 +117,7 @@ function initSettings({ user, profile: bootProfile, demo }) {
     try {
       profile = await saveProfile({ public: next });
       paintPrivacy();
+      renderNotice();
       toast(next ? "Your profile is now public." : "Your profile is now private.", "success");
     } catch (error) {
       publicToggle.checked = !next;

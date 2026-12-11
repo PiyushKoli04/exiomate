@@ -1,0 +1,328 @@
+import { linkOrSignInGitHub } from "../firebase/auth.js";
+import {
+  GitHubApiError,
+  clearGitHubAuth,
+  getRepoFile,
+  githubRequest,
+  readGitHubAuth,
+  saveGitHubAuth,
+} from "./api.js";
+
+export async function connectGitHubWithToken(token, { fetchImpl = null, storage = null } = {}) {
+  const clean = String(token || "").trim();
+  if (!clean) {
+    throw new GitHubApiError("Paste a GitHub Personal Access Token first.", { status: 400, code: "missing_token" });
+  }
+  const user = await githubRequest("/user", { token: clean, fetchImpl, storage });
+  if (!user?.login) {
+    throw new GitHubApiError("Could not read your GitHub username from that token.", { status: 422, code: "invalid_user" });
+  }
+  return saveGitHubAuth(
+    {
+      token: clean,
+      login: user.login,
+      avatarUrl: user.avatar_url || "",
+      scope: "pat",
+      tokenType: "pat",
+    },
+    storage
+  );
+}
+
+export async function connectGitHubOAuth({ allowPrivateRepos = false, fetchImpl = null, storage = null } = {}) {
+  const oauth = await linkOrSignInGitHub({ allowPrivateRepos });
+  const token = oauth?.accessToken || "";
+  if (!token) {
+    throw new GitHubApiError("GitHub did not return an access token. Try reconnecting or use a Personal Access Token.", {
+      status: 401,
+      code: "missing_oauth_token",
+    });
+  }
+  let login = oauth?.loginHint || "";
+  let avatarUrl = oauth?.avatarHint || "";
+  try {
+    const ghUser = await githubRequest("/user", { token, fetchImpl, storage });
+    if (ghUser?.login) login = ghUser.login;
+    if (ghUser?.avatar_url) avatarUrl = ghUser.avatar_url;
+  } catch (err) {
+    if (err instanceof GitHubApiError && err.status === 401) throw err;
+  }
+  if (!login) {
+    throw new GitHubApiError("Connected to GitHub, but could not determine your GitHub username.", {
+      status: 422,
+      code: "missing_login",
+    });
+  }
+  return {
+    auth: saveGitHubAuth(
+      {
+        token,
+        login,
+        avatarUrl,
+        scope: allowPrivateRepos ? "public_repo,repo" : "public_repo",
+        tokenType: "oauth",
+      },
+      storage
+    ),
+    firebaseUser: oauth?.user || null,
+  };
+}
+
+export function disconnectGitHub({ storage = null } = {}) {
+  clearGitHubAuth(storage, { reason: "disconnected" });
+}
+
+export function getGitHubConnection({ storage = null } = {}) {
+  return readGitHubAuth(storage);
+}
+
+export async function detectProfileRepo(login, { token = "", fetchImpl = null, storage = null } = {}) {
+  const owner = String(login || "").trim();
+  if (!owner) {
+    throw new GitHubApiError("GitHub username is required.", { status: 400, code: "missing_login" });
+  }
+  const repos = await githubRequest(`/users/${encodeURIComponent(owner)}/repos?per_page=100`, {
+    token,
+    fetchImpl,
+    storage,
+  });
+  const list = Array.isArray(repos) ? repos : [];
+  const targetLower = owner.toLowerCase();
+  const match = list.find((repo) => String(repo?.name || "").toLowerCase() === targetLower);
+  if (!match) {
+    return {
+      exists: false,
+      suggestedName: owner,
+      reposCount: list.length,
+    };
+  }
+  const repoOwner = match.owner?.login || owner;
+  const defaultBranch = match.default_branch || "main";
+  const readme = await getRepoFile(repoOwner, match.name, "README.md", {
+    token,
+    ref: defaultBranch,
+    fetchImpl,
+    storage,
+  });
+  return {
+    exists: true,
+    owner: repoOwner,
+    repoName: match.name,
+    defaultBranch,
+    private: Boolean(match.private),
+    htmlUrl: match.html_url || `https://github.com/${repoOwner}/${match.name}`,
+    readme,
+  };
+}
+
+export async function createProfileRepo(
+  login,
+  { token = "", description = "My EXIOMATE coding progress and activity heatmap", fetchImpl = null, storage = null } = {}
+) {
+  const owner = String(login || "").trim();
+  if (!owner) {
+    throw new GitHubApiError("GitHub username is required to create the profile repository.", {
+      status: 400,
+      code: "missing_login",
+    });
+  }
+  const created = await githubRequest("/user/repos", {
+    method: "POST",
+    token,
+    body: {
+      name: owner,
+      private: false,
+      public: true,
+      auto_init: true,
+      description,
+    },
+    fetchImpl,
+    storage,
+  });
+  return {
+    owner: created?.owner?.login || owner,
+    repoName: created?.name || owner,
+    defaultBranch: created?.default_branch || "main",
+    htmlUrl: created?.html_url || `https://github.com/${owner}/${owner}`,
+    raw: created,
+  };
+}
+
+export async function ensureGhPagesBranchAndPages(
+  owner,
+  repo,
+  { defaultBranch = "main", token = "", fetchImpl = null, storage = null } = {}
+) {
+  const cleanOwner = encodeURIComponent(owner);
+  const cleanRepo = encodeURIComponent(repo);
+
+  let branchExists = false;
+  try {
+    await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/git/ref/heads/gh-pages`, {
+      token,
+      fetchImpl,
+      storage,
+    });
+    branchExists = true;
+  } catch (err) {
+    if (!(err instanceof GitHubApiError) || err.status !== 404) {
+      throw err;
+    }
+  }
+
+  if (!branchExists) {
+    let createdOrphan = false;
+    try {
+      const tree = await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/git/trees`, {
+        method: "POST",
+        token,
+        body: {
+          tree: [
+            {
+              path: ".nojekyll",
+              mode: "100644",
+              type: "blob",
+              content: "",
+            },
+          ],
+        },
+        fetchImpl,
+        storage,
+      });
+      if (tree?.sha) {
+        const commit = await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/git/commits`, {
+          method: "POST",
+          token,
+          body: {
+            message: "chore(exiomate): initialize empty gh-pages branch",
+            tree: tree.sha,
+            parents: [],
+          },
+          fetchImpl,
+          storage,
+        });
+        if (commit?.sha) {
+          await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/git/refs`, {
+            method: "POST",
+            token,
+            body: {
+              ref: "refs/heads/gh-pages",
+              sha: commit.sha,
+            },
+            fetchImpl,
+            storage,
+          });
+          createdOrphan = true;
+        }
+      }
+    } catch {
+      createdOrphan = false;
+    }
+
+    if (!createdOrphan) {
+      const headRef = await githubRequest(
+        `/repos/${cleanOwner}/${cleanRepo}/git/ref/heads/${encodeURIComponent(defaultBranch || "main")}`,
+        { token, fetchImpl, storage }
+      );
+      const baseSha = headRef?.object?.sha;
+      if (baseSha) {
+        try {
+          await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/git/refs`, {
+            method: "POST",
+            token,
+            body: {
+              ref: "refs/heads/gh-pages",
+              sha: baseSha,
+            },
+            fetchImpl,
+            storage,
+          });
+        } catch (err) {
+          if (!(err instanceof GitHubApiError) || err.status !== 422) throw err;
+        }
+      }
+    }
+  }
+
+  const fallbackPagesUrl = `https://${String(owner).toLowerCase()}.github.io/${repo}/`;
+  let pagesData = null;
+  try {
+    pagesData = await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/pages`, {
+      method: "POST",
+      token,
+      body: {
+        source: {
+          branch: "gh-pages",
+          path: "/",
+        },
+      },
+      fetchImpl,
+      storage,
+    });
+  } catch (err) {
+    if (err instanceof GitHubApiError && (err.status === 409 || err.status === 422)) {
+      try {
+        pagesData = await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/pages`, {
+          token,
+          fetchImpl,
+          storage,
+        });
+      } catch {
+        pagesData = null;
+      }
+    } else if (err instanceof GitHubApiError && err.status === 403) {
+      return { enabled: false, reason: "forbidden", pagesUrl: fallbackPagesUrl };
+    } else {
+      throw err;
+    }
+  }
+
+  return {
+    enabled: true,
+    pagesUrl: pagesData?.html_url || fallbackPagesUrl,
+    status: pagesData?.status || "building",
+  };
+}
+
+export async function checkPagesStatus(owner, repo, { token = "", fetchImpl = null, storage = null } = {}) {
+  const cleanOwner = encodeURIComponent(owner);
+  const cleanRepo = encodeURIComponent(repo);
+  const fallbackPagesUrl = `https://${String(owner).toLowerCase()}.github.io/${repo}/`;
+
+  let pagesUrl = fallbackPagesUrl;
+  let pagesStatus = "";
+  let pagesEnabled = false;
+  try {
+    const pageInfo = await githubRequest(`/repos/${cleanOwner}/${cleanRepo}/pages`, {
+      token,
+      fetchImpl,
+      storage,
+    });
+    pagesEnabled = Boolean(pageInfo?.html_url || pageInfo?.status);
+    if (pageInfo?.html_url) pagesUrl = pageInfo.html_url;
+    pagesStatus = pageInfo?.status || "";
+  } catch {
+    pagesEnabled = false;
+  }
+
+  let latestRun = null;
+  try {
+    const runs = await githubRequest(
+      `/repos/${cleanOwner}/${cleanRepo}/actions/workflows/algoverse-profile.yml/runs?per_page=1`,
+      { token, fetchImpl, storage }
+    );
+    latestRun = Array.isArray(runs?.workflow_runs) ? runs.workflow_runs[0] || null : null;
+  } catch {
+    latestRun = null;
+  }
+
+  return {
+    pagesEnabled,
+    pagesUrl,
+    pagesStatus,
+    workflowStatus: latestRun?.status || "",
+    workflowConclusion: latestRun?.conclusion || "",
+    workflowUrl: latestRun?.html_url || "",
+  };
+}
+

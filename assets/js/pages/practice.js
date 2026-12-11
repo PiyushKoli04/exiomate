@@ -4,7 +4,10 @@ import { getApproach } from "../../../data/approaches.js";
 import { lessonWatch } from "../../../data/lessons.js";
 import { mountApproachPlayer } from "../approach-player.js";
 import { createWatchPlayer } from "../watch-player.js";
-import { isSolved, recordAttempt, recordHintUsage, recordSolve, streakInfo } from "../../../firebase/firestore.js";
+import { getProfile, getSolved, isSolved, recordAttempt, recordHintUsage, recordSolve, saveProfile, streakInfo } from "../../../firebase/firestore.js";
+import { can as canFeature } from "../../../firebase/premium.js";
+import { readGitHubAuth } from "../../../github/api.js";
+import { handleAutoPushAfterSolve, pushSolvedProblem } from "../../../github/sync.js";
 import { deepEqual, executePython, unorderedEqual } from "../../../core/interpreter.js";
 import { ExecutionSession } from "../../../core/execution-manager.js";
 import { ENGINE_INFO, resolveEngineName } from "../../../engines/index.js";
@@ -959,6 +962,8 @@ function initPractice() {
       .map((entry) => `<li>${escapeHTML(entry)}</li>`)
       .join("");
 
+    renderCompletionGitHub(item);
+
     const actionsWrap = $(".completion-actions");
     if (actionsWrap) {
       if (hasFollowUpReady) {
@@ -980,6 +985,132 @@ function initPractice() {
     $("#completion-overlay").hidden = false;
     document.body.classList.add("completion-open");
     (hasFollowUpReady ? $("#completion-similar") : $("#completion-next"))?.focus({ preventScroll: true });
+  }
+
+  function renderCompletionGitHub(item) {
+    const host = $("#completion-github");
+    if (!host) return;
+    const profile = getProfile() || {};
+    const auth = readGitHubAuth();
+    const hasToken = Boolean(auth?.token);
+    const login = auth?.login || profile?.github?.login || "";
+    const autoPushAllowed = Boolean(hasToken && profile?.github?.autoPush && canFeature("autoPush"));
+
+    host.hidden = false;
+    if (!hasToken && login) {
+      host.innerHTML = `
+        <div class="completion-gh-row">
+          <span class="completion-gh-status">GitHub session expired for @${escapeHTML(login)}.</span>
+          <a class="btn btn-soft btn-sm" href="settings.html#github">${icon("refresh", 13)} Reconnect GitHub</a>
+        </div>`;
+      return;
+    }
+
+    if (!hasToken) {
+      host.innerHTML = `
+        <div class="completion-gh-row">
+          <span class="completion-gh-status">Save solutions and build your animated profile heatmap on GitHub.</span>
+          <a class="btn btn-soft btn-sm" href="settings.html#github">${icon("github", 13)} Push to GitHub</a>
+        </div>`;
+      return;
+    }
+
+    host.innerHTML = `
+      <div class="completion-gh-row">
+        <span class="completion-gh-status" id="completion-gh-status">${autoPushAllowed ? "Auto-pushing solution to GitHub…" : `Ready to push as @${escapeHTML(login)}.`}</span>
+        <button class="btn btn-soft btn-sm" type="button" id="completion-gh-push" ${autoPushAllowed ? "disabled" : ""}>
+          ${icon("github", 13)} <span>Push to GitHub</span>
+        </button>
+      </div>`;
+
+    const statusEl = $("#completion-gh-status");
+    const pushBtn = $("#completion-gh-push");
+    const sourceCode = editor?.getValue() || "";
+
+    const applyResult = (res) => {
+      if (res?.authLost) {
+        host.innerHTML = `
+          <div class="completion-gh-row">
+            <span class="completion-gh-status">GitHub session expired.</span>
+            <a class="btn btn-soft btn-sm" href="settings.html#github">${icon("refresh", 13)} Reconnect GitHub</a>
+          </div>`;
+        return;
+      }
+      if (res?.queued) {
+        if (statusEl) statusEl.textContent = "Offline/rate-limited — saved to GitHub retry queue.";
+        if (pushBtn) pushBtn.disabled = false;
+        return;
+      }
+      if (res?.ok) {
+        const href = res.commitUrl || res.htmlUrl || "";
+        if (statusEl) {
+          statusEl.innerHTML = href
+            ? `${res.skipped ? "Already up to date" : "Pushed to GitHub"} · <a href="${escapeHTML(href)}" target="_blank" rel="noopener">View commit</a>`
+            : "Pushed to GitHub.";
+        }
+        if (pushBtn) {
+          pushBtn.disabled = false;
+          pushBtn.innerHTML = `${icon("check", 13)} <span>${res.skipped ? "Synced" : "Pushed"}</span>`;
+        }
+        return;
+      }
+      if (statusEl) statusEl.textContent = res?.error || "Could not push to GitHub.";
+      if (pushBtn) pushBtn.disabled = false;
+    };
+
+    pushBtn?.addEventListener("click", async () => {
+      pushBtn.disabled = true;
+      if (statusEl) statusEl.textContent = "Pushing solution to GitHub…";
+      const currentProfile = getProfile() || profile;
+      const res = await pushSolvedProblem({
+        problem: item,
+        topic,
+        track: ACTIVE_TRACK,
+        code: sourceCode,
+        language: "python",
+        profile: currentProfile,
+        uid: currentProfile.uid || "",
+        token: auth.token,
+        owner: login,
+        isPrivate: Boolean(currentProfile.github?.privateRepos),
+      });
+      applyResult(res);
+    });
+
+    if (autoPushAllowed) {
+      void handleAutoPushAfterSolve({
+        canAutoPush: true,
+        profile,
+        solved: getSolved(),
+        problem: item,
+        topic,
+        track: ACTIVE_TRACK,
+        code: sourceCode,
+        language: "python",
+        trackTitles: [ACTIVE_TRACK.title],
+        activeTrackTitle: ACTIVE_TRACK.title,
+        siteOrigin: window.location.origin,
+        uid: profile.uid || "",
+        token: auth.token,
+      })
+        .then(async (autoRes) => {
+          applyResult(autoRes.fileResult);
+          if (autoRes.profileResult?.ok) {
+            await saveProfile({
+              github: {
+                ...(getProfile()?.github || {}),
+                lastSyncedAt: autoRes.profileResult.lastSyncedAt,
+                pagesUrl: autoRes.profileResult.pagesUrl,
+                pagesStatus: autoRes.profileResult.pagesStatus,
+              },
+            }).catch(() => {});
+          }
+        })
+        .catch(() => {
+          if (statusEl) statusEl.textContent = "Auto-push could not complete right now.";
+          if (pushBtn) pushBtn.disabled = false;
+        });
+    }
   }
 
   function setupSession() {

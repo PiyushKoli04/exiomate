@@ -2485,21 +2485,51 @@
 }
 
 @media (max-width: 640px) {
+  .viz-stage {
+    min-height: 200px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .viz-engine,
+  .flow-stage {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .viz-engine-head {
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 6px;
+    padding: 9px 12px;
   }
 
   .viz-engine-body {
-    padding: 14px 12px;
-    min-height: 210px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 12px;
+    min-height: 165px;
     overflow-x: auto;
   }
 
+  .viz-empty {
+    width: 100%;
+    padding: 14px 8px;
+  }
+
+  .viz-empty p {
+    max-width: 28ch;
+    font-size: 0.74rem;
+  }
+
+  .flow-grid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+
   .viz-controls {
-    gap: 8px 10px;
-    padding: 10px 12px;
+    gap: 6px 8px;
+    padding: 8px 10px;
   }
 
   .viz-controls .icon-btn {

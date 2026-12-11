@@ -301,12 +301,12 @@ function friendlyAuthError(error) {
     "auth/too-many-requests": "Too many attempts. Wait a minute and try again.",
     "auth/network-request-failed": "Network error. Check your connection and try again.",
     "auth/operation-not-allowed": "This sign-in method is not enabled in this Firebase project.",
-    "auth/popup-closed-by-user": "Google sign-in was cancelled.",
-    "auth/cancelled-popup-request": "Google sign-in was cancelled.",
-    "auth/popup-blocked": "Your browser blocked the Google sign-in popup. Allow popups and try again.",
-    "auth/redirect-cancelled-by-user": "Google sign-in was cancelled.",
-    "auth/operation-not-supported-in-this-environment": "Google sign-in is not supported in this browser. Try a different browser.",
-    "auth/unauthorized-domain": "This domain is not authorized for Google sign-in in Firebase. Add it under Authentication > Settings > Authorized domains.",
+    "auth/popup-closed-by-user": "Sign-in popup was cancelled.",
+    "auth/cancelled-popup-request": "Sign-in popup was cancelled.",
+    "auth/popup-blocked": "Your browser blocked the sign-in popup. Allow popups and try again.",
+    "auth/redirect-cancelled-by-user": "Sign-in was cancelled.",
+    "auth/operation-not-supported-in-this-environment": "Popup sign-in is not supported in this browser. Try a different browser.",
+    "auth/unauthorized-domain": "This domain is not authorized for sign-in in Firebase. Add it under Authentication > Settings > Authorized domains.",
     "auth/account-exists-with-different-credential": "An account already exists with this email using another sign-in method. Sign in with email and password instead.",
     "auth/user-disabled": "This account has been disabled.",
   };
@@ -397,6 +397,56 @@ export async function completeGoogleRedirect() {
   } catch (error) {
     const code = error?.code || "";
     if (code === "auth/no-auth-event" || code === "auth/null-user") return null;
+    throw friendlyAuthError(error);
+  }
+}
+
+export async function linkOrSignInGitHub({ allowPrivateRepos = false, includeWorkflowScope = true } = {}) {
+  if (isDemoMode()) {
+    throw new Error("GitHub OAuth popup is unavailable in local demo mode. Use a fine-grained Personal Access Token below.");
+  }
+  try {
+    const { auth, api } = await loadFirebase();
+    const provider = new api.GithubAuthProvider();
+    provider.addScope("public_repo");
+    if (allowPrivateRepos) provider.addScope("repo");
+    if (includeWorkflowScope) provider.addScope("workflow");
+    provider.setCustomParameters({ allow_signup: "true" });
+
+    let result;
+    if (auth.currentUser) {
+      try {
+        result = await api.linkWithPopup(auth.currentUser, provider);
+      } catch (linkErr) {
+        if (linkErr?.code === "auth/provider-already-linked") {
+          result = await api.reauthenticateWithPopup(auth.currentUser, provider);
+        } else {
+          throw linkErr;
+        }
+      }
+    } else {
+      result = await api.signInWithPopup(auth, provider);
+    }
+
+    const credential = api.GithubAuthProvider.credentialFromResult(result);
+    const accessToken = credential?.accessToken || "";
+    const additional = typeof api.getAdditionalUserInfo === "function" ? api.getAdditionalUserInfo(result) : null;
+    const loginHint = additional?.username || additional?.profile?.login || "";
+    const avatarHint = additional?.profile?.avatar_url || result?.user?.photoURL || "";
+    const mapped = mapUser(result?.user);
+    if (mapped) saveAuthCache(mapped);
+    return {
+      user: mapped,
+      accessToken,
+      loginHint,
+      avatarHint,
+    };
+  } catch (error) {
+    if (error?.code === "auth/credential-already-in-use") {
+      throw new Error(
+        "That GitHub account is already linked to a different EXIOMATE user. Sign in with that account or connect via Personal Access Token."
+      );
+    }
     throw friendlyAuthError(error);
   }
 }

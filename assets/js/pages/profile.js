@@ -6,7 +6,11 @@ import {
   getAttempts,
   getProfile,
   getPublicProfile,
+  saveProfile,
 } from "../../../firebase/firestore.js";
+import { readGitHubAuth } from "../../../github/api.js";
+import { syncProfileToGitHub } from "../../../github/sync.js";
+import { mountPublicDefaultNotice } from "../github-ui.js";
 import { renderHeatmap } from "../heatmap.js";
 import { achievementsMarkup, computeAchievements } from "../achievements.js";
 import {
@@ -183,6 +187,7 @@ function renderProfile(profile, { own = false } = {}) {
   }
 
   root.innerHTML = `
+    ${own ? `<div id="profile-public-notice" hidden></div>` : ""}
     <section class="profile-hero">
       <div class="profile-avatar" style="background:linear-gradient(135deg, ${avatarHue}, #b56576)">${escapeHTML(initials(name))}${avatarImageMarkup(profile.photoURL)}</div>
       <div class="profile-identity">
@@ -304,6 +309,14 @@ function renderProfile(profile, { own = false } = {}) {
                   <input class="input" id="profile-share-input" value="${escapeHTML(shareUrl)}" readonly aria-label="Profile link" />
                   <button class="btn btn-soft btn-sm" type="button" data-copy-profile>${icon("copy", 14)} Copy</button>
                 </div>
+                <div class="profile-github-actions">
+                  ${
+                    readGitHubAuth()?.token && profile.github?.login && profile.github?.profileRepo
+                      ? `<button class="btn btn-primary btn-sm" type="button" data-profile-gh-push>${icon("github", 14)} Push to GitHub</button>
+                         ${profile.github?.pagesUrl ? `<a class="btn btn-ghost btn-sm" href="${escapeHTML(profile.github.pagesUrl)}" target="_blank" rel="noopener">${icon("external", 13)} Static GitHub page</a>` : ""}`
+                      : `<a class="btn btn-soft btn-sm" href="settings.html#github">${icon("github", 14)} ${profile.github?.login ? "Finish GitHub setup" : "Push to GitHub"}</a>`
+                  }
+                </div>
                 <div class="settings-note">${icon("shield", 14)}<span>Only your profile details, heatmap, solved counts, streaks, and solved problems are shared. Raw activity logs stay private.</span></div>
               </section>`
       : ""
@@ -330,6 +343,62 @@ function renderProfile(profile, { own = false } = {}) {
 
   renderSolvedList(solvedRecords);
   wireCopyButtons(shareUrl);
+  if (own) {
+    mountPublicDefaultNotice($("#profile-public-notice"), {
+      profile,
+      onChange: (updated) => {
+        renderProfile({ ...updated, solved: records }, { own: true });
+      },
+    });
+    const pushBtn = root.querySelector("[data-profile-gh-push]");
+    pushBtn?.addEventListener("click", async () => {
+      const gh = readGitHubAuth();
+      const login = profile.github?.login || gh?.login || "";
+      const repo = profile.github?.profileRepo || login;
+      if (!gh?.token || !login) {
+        window.location.href = "settings.html#github";
+        return;
+      }
+      pushBtn.disabled = true;
+      pushBtn.textContent = "Pushing…";
+      try {
+        const res = await syncProfileToGitHub({
+          profile,
+          solved: solvedRecords,
+          trackTitles: [ACTIVE_TRACK.title],
+          activeTrackTitle: ACTIVE_TRACK.title,
+          siteOrigin: window.location.origin,
+          token: gh.token,
+          owner: login,
+          repoName: repo,
+          defaultBranch: profile.github?.defaultBranch || "main",
+          setupPages: true,
+          uid: profile.uid,
+        });
+        if (res.ok) {
+          await saveProfile({
+            github: {
+              ...(profile.github || {}),
+              login,
+              profileRepo: res.repo,
+              defaultBranch: res.branch,
+              pagesUrl: res.pagesUrl,
+              pagesStatus: res.pagesStatus,
+              lastSyncedAt: res.lastSyncedAt,
+            },
+          });
+          toast("GitHub profile README & animated SVG updated!", "success");
+        } else if (res.authLost) {
+          toast("GitHub token expired — reconnect in Settings.", "error");
+        } else {
+          toast(res.error || "Push could not finish.", "warn");
+        }
+      } finally {
+        pushBtn.disabled = false;
+        pushBtn.innerHTML = `${icon("github", 14)} Push to GitHub`;
+      }
+    });
+  }
 }
 
 function renderSolvedList(solvedRecords) {

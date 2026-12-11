@@ -80,7 +80,7 @@ function emptyProfile(user) {
     photoURL: user.photoURL || "",
     username: "",
     bio: "",
-    public: false,
+    public: true,
     createdAt: user.createdAt || now,
     updatedAt: now,
     heatmap: {},
@@ -123,16 +123,41 @@ export function sanitizeOnboarding(value) {
 
 export function sanitizeGithub(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const repoByTrack = {};
-  for (const [trackId, repo] of Object.entries(value.repoByTrack || {}).slice(0, 16)) {
-    if (!/^[a-z][a-z0-9-]{0,31}$/.test(trackId)) continue;
-    if (typeof repo === "string" && repo.trim()) repoByTrack[trackId] = repo.trim().slice(0, 100);
-  }
+  const sanitizeRepoMap = (source) => {
+    const clean = {};
+    for (const [trackId, repo] of Object.entries(source || {}).slice(0, 16)) {
+      if (!/^[a-z][a-z0-9-]{0,31}$/.test(trackId)) continue;
+      if (typeof repo === "string" && repo.trim()) clean[trackId] = repo.trim().slice(0, 100);
+    }
+    return clean;
+  };
+  const repoByTrack = sanitizeRepoMap(value.progressRepoByTrack || value.repoByTrack);
   const login = typeof value.login === "string" ? value.login.trim().slice(0, 39) : "";
+  const profileRepo = typeof value.profileRepo === "string" ? value.profileRepo.trim().slice(0, 100) : "";
+  const defaultBranch = typeof value.defaultBranch === "string" ? value.defaultBranch.trim().slice(0, 64) : "";
+  const avatarUrl =
+    typeof value.avatarUrl === "string" && /^https:\/\//i.test(value.avatarUrl.trim())
+      ? value.avatarUrl.trim().slice(0, 250)
+      : "";
+  const pagesUrl =
+    typeof value.pagesUrl === "string" && /^https:\/\//i.test(value.pagesUrl.trim())
+      ? value.pagesUrl.trim().slice(0, 250)
+      : "";
+  const pagesStatus = typeof value.pagesStatus === "string" ? value.pagesStatus.trim().slice(0, 32) : "";
+  const lastSyncedAt = value.lastSyncedAt ? String(value.lastSyncedAt).slice(0, 40) : null;
+  // Tokens are strictly forbidden on Firestore profiles — keep non-secret metadata only.
   return {
     login,
+    ...(avatarUrl ? { avatarUrl } : {}),
+    ...(profileRepo ? { profileRepo } : {}),
+    ...(defaultBranch ? { defaultBranch } : {}),
+    progressRepoByTrack: repoByTrack,
     repoByTrack,
     autoPush: value.autoPush === true,
+    privateRepos: value.privateRepos === true,
+    ...(pagesUrl ? { pagesUrl } : {}),
+    ...(pagesStatus ? { pagesStatus } : {}),
+    lastSyncedAt,
   };
 }
 
@@ -1009,6 +1034,8 @@ function sanitizePublic(profile = {}, solvedRecords = []) {
     currentStreak: Number(profile.currentStreak) || 0,
     longestStreak: Number(profile.longestStreak) || 0,
     lastActiveDate: profile.lastActiveDate || null,
+    trackStats: profile.trackStats && typeof profile.trackStats === "object" ? profile.trackStats : {},
+    tracks: Array.isArray(profile.onboarding?.tracks) ? profile.onboarding.tracks : [],
     solved: sanitizePublicSolved(solvedRecords),
   };
 }

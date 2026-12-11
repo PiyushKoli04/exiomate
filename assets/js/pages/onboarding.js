@@ -1,6 +1,7 @@
 import { initAppPage } from "../app.js";
 import { getTrack } from "../../../data/catalog.js";
 import { saveProfile } from "../../../firebase/firestore.js";
+import { mountGitHubCard } from "../github-ui.js";
 import { setSelectedTrackId } from "../track-context.js";
 import { $, $$, escapeHTML, getParam, icon, toast } from "../utils.js";
 
@@ -378,8 +379,18 @@ function initOnboarding(boot) {
     paintStep();
   });
 
-  $("#onboarding-github-connect").addEventListener("click", () => {
-    $("#onboarding-github-note").textContent = "GitHub connection arrives with the integration phase. You can skip now and connect from Settings later.";
-    toast("GitHub connection is coming in the integration phase.", "info", 3200);
-  });
+  const ghHost = $("#onboarding-github-host");
+  if (ghHost) {
+    mountGitHubCard(ghHost, {
+      profile,
+      demo: Boolean(boot?.demo),
+      compact: true,
+      onConnected: (auth) => {
+        const note = $("#onboarding-github-note");
+        if (note && auth?.login) {
+          note.textContent = `Connected as @${auth.login}. Tokens stay in your browser only — tap Finish setup whenever ready.`;
+        }
+      },
+    });
+  }
 }

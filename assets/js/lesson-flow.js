@@ -1,4 +1,5 @@
 import { getProfile, getSolvedIds, saveProfile } from "../../firebase/firestore.js";
+import { can as canFeature } from "../../firebase/premium.js";
 import {
   buildLessonState,
   firstContinueInTrack,
@@ -49,6 +50,7 @@ export function isPremiumTopic(track, topic) {
 }
 
 export function hasPremiumEntitlement(profile = getProfile()) {
+  if (canFeature("premiumModules")) return true;
   return Boolean(
     profile?.premium === true ||
       profile?.isPremium === true ||

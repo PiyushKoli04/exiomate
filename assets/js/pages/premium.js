@@ -1,5 +1,12 @@
 import { initAppPage } from "../app.js";
 import { getTopic } from "../../../data/catalog.js";
+import {
+  activateTestEntitlement,
+  clearTestEntitlement,
+  getEntitlement,
+  isValidCodeSyntax,
+} from "../../../firebase/premium.js";
+import { PREMIUM_CONFIG } from "../../../firebase/premium-config.js";
 import { activeTrack } from "../track-context.js";
 import { $, escapeHTML, getParam, icon, toast } from "../utils.js";
 
@@ -11,13 +18,13 @@ if (boot) {
   initPremium();
 }
 
-function initPremium() {
+async function initPremium() {
   const topicId = getParam("topic");
   const topic = topicId ? getTopic(topicId) : null;
   const track = activeTrack();
   if (topic) {
     $("#premium-title").textContent = `${topic.title} is a premium module.`;
-    $("#premium-lead").innerHTML = `You are previewing <b>${escapeHTML(track.title)}</b>. Unlock premium to open advanced modules, capstones and interview tools.`;
+    $("#premium-lead").innerHTML = `You are previewing <b>${escapeHTML(track.title)}</b>. Unlock premium to open advanced modules, GitHub auto-push, and interview tools.`;
   }
   const chip = $("#premium-topic-chip");
   chip.textContent = topic ? `${track.title} · Level ${topic.level}` : `${track.title} · free path open`;
@@ -26,17 +33,58 @@ function initPremium() {
   const form = $("#premium-redeem-form");
   const input = $("#premium-code");
   const status = $("#premium-status");
-  form.addEventListener("submit", (event) => {
+  const testBtn = $("#premium-test-activate");
+  const revokeBtn = $("#premium-test-revoke");
+
+  const renderEntitlementState = async () => {
+    const ent = await getEntitlement({ force: true });
+    const active = ent?.status === "active";
+    if (testBtn) testBtn.hidden = active || PREMIUM_CONFIG.mode !== "test";
+    if (revokeBtn) revokeBtn.hidden = !active || ent?.source !== "test";
+    if (active) {
+      status.textContent = `${ent.label || "PRO"} active (${ent.source}) — Auto-push to GitHub and Pro modules are unlocked on this device.`;
+      status.className = "premium-note is-mint";
+    } else if (!status.textContent) {
+      status.textContent =
+        PREMIUM_CONFIG.mode === "test"
+          ? "Test mode active: enter any valid code shape (e.g. ALGO-2345-6789-ABCD) or click Enable local TEST pass."
+          : "";
+      status.className = "premium-note";
+    }
+  };
+
+  await renderEntitlementState();
+
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const value = input.value.trim().toUpperCase();
-    if (!/^ALGO(-[0-9A-HJKMNP-TV-Z]{4}){3}$/.test(value)) {
+    if (!isValidCodeSyntax(value)) {
       status.textContent = "That code does not look right. Codes look like ALGO-XXXX-XXXX-XXXX.";
       status.className = "premium-note is-error";
       input.focus();
       return;
     }
-    status.textContent = "Test mode: redemption is not enabled in this build. No request was sent and no entitlement changed.";
+    if (PREMIUM_CONFIG.mode === "test") {
+      activateTestEntitlement(value);
+      await renderEntitlementState();
+      toast("TEST mode Pro pass activated on this device.", "success", 3200);
+      return;
+    }
+    status.textContent = "Cloud redemption requires deployed Cloud Functions.";
     status.className = "premium-note is-warning";
-    toast("Premium activation is in test mode.", "info", 3200);
+    toast("Premium activation requires live Functions.", "info", 3200);
+  });
+
+  testBtn?.addEventListener("click", async () => {
+    activateTestEntitlement("ALGO-TEST-2026-PASS");
+    await renderEntitlementState();
+    toast("TEST pass activated.", "success", 2800);
+  });
+
+  revokeBtn?.addEventListener("click", async () => {
+    clearTestEntitlement();
+    status.textContent = "";
+    await renderEntitlementState();
+    toast("Local TEST pass cleared.", "info", 2400);
   });
 }
