@@ -1,4 +1,4 @@
-﻿import {
+import {
   GitHubApiError,
   decodeBase64Utf8,
   enqueueGitHubPush,
@@ -245,6 +245,7 @@ export async function syncProfileToGitHub({
   repoName = "",
   defaultBranch = "",
   setupPages = true,
+  customReadmeBase = null,
   uid = "",
   fetchImpl = null,
   storage = null,
@@ -392,7 +393,13 @@ export async function syncProfileToGitHub({
       storage,
     });
 
-    const mergedReadme = mergeProfileReadme(existingReadme.exists ? existingReadme.content : "", readmeBlock);
+    const baseContent =
+      typeof customReadmeBase === "string"
+        ? customReadmeBase
+        : existingReadme.exists
+        ? existingReadme.content
+        : "";
+    const mergedReadme = mergeProfileReadme(baseContent, readmeBlock);
     const readmeRes = await putRepoFile({
       owner: resolvedOwner,
       repo: resolvedRepo,
@@ -683,4 +690,146 @@ export async function handleAutoPushAfterSolve({
     profileDebounced: Boolean(profile?.github?.profileRepo && !profileRes),
     lastUpdate: combinedUpdate || profileRes?.lastUpdate || fileRes.lastUpdate || null,
   };
+}
+
+export async function pushTrackSolutionsBatch({
+  profile = {},
+  track,
+  items = [],
+  repoName = "",
+  isPrivate = false,
+  owner = "",
+  token = "",
+  uid = "",
+  fetchImpl = null,
+  storage = null,
+} = {}) {
+  const auth = readGitHubAuth(storage);
+  const resolvedToken = token || auth?.token || "";
+  const resolvedOwner = owner || profile?.github?.login || auth?.login || "";
+  const resolvedRepo = repoName || resolveProgressRepoName(profile, track, track?.id || "python");
+
+  if (!resolvedToken || !resolvedOwner) {
+    return { ok: false, authLost: true, error: "Connect GitHub first to push your solutions." };
+  }
+  const validItems = (items || []).filter((item) => item?.problem && String(item.code || "").trim());
+  if (!validItems.length) {
+    return {
+      ok: false,
+      empty: true,
+      error: "No solved files with local code found for this course yet. Solve a problem first, then push here.",
+    };
+  }
+
+  let pushed = 0;
+  let skipped = 0;
+  let lastCommitUrl = "";
+  let lastPath = "";
+  for (const item of validItems) {
+    const res = await pushSolvedProblem({
+      problem: item.problem,
+      topic: item.topic || null,
+      track,
+      code: item.code,
+      language: item.language || track?.language || "python",
+      profile,
+      uid,
+      token: resolvedToken,
+      owner: resolvedOwner,
+      repoName: resolvedRepo,
+      isPrivate: Boolean(isPrivate),
+      fetchImpl,
+      storage,
+      queueOnFail: false,
+    });
+    if (res.authLost) return res;
+    if (!res.ok) return res;
+    if (res.skipped) skipped += 1;
+    else pushed += 1;
+    lastCommitUrl = res.commitUrl || lastCommitUrl;
+    lastPath = res.path || lastPath;
+  }
+
+  const lastUpdate = recordLastGitHubUpdate(
+    {
+      kind: "batch",
+      title:
+        pushed > 0
+          ? `Pushed ${pushed} ${track?.title || "course"} solution${pushed === 1 ? "" : "s"} to ${resolvedRepo}`
+          : `Verified ${skipped} ${track?.title || "course"} file${skipped === 1 ? "" : "s"} in ${resolvedRepo} up to date`,
+      repo: `${resolvedOwner}/${resolvedRepo}`,
+      path: lastPath,
+      url: lastCommitUrl || `https://github.com/${resolvedOwner}/${resolvedRepo}`,
+      status: pushed > 0 ? "pushed" : "synced",
+    },
+    { uid, storage }
+  );
+
+  return {
+    ok: true,
+    pushed,
+    skipped,
+    owner: resolvedOwner,
+    repo: resolvedRepo,
+    commitUrl: lastCommitUrl,
+    lastUpdate,
+  };
+}
+
+export async function pushCustomRepoFile({
+  owner = "",
+  repo = "",
+  path = "README.md",
+  content = "",
+  message = "chore(exiomate): update file",
+  branch = "main",
+  token = "",
+  uid = "",
+  fetchImpl = null,
+  storage = null,
+} = {}) {
+  const auth = readGitHubAuth(storage);
+  const resolvedToken = token || auth?.token || "";
+  const resolvedOwner = owner || auth?.login || "";
+  const cleanPath = String(path || "").trim().replace(/^\/+/, "");
+  if (!resolvedToken || !resolvedOwner || !repo || !cleanPath) {
+    return { ok: false, error: "Choose a repository and valid file path first." };
+  }
+  try {
+    const res = await putRepoFile({
+      owner: resolvedOwner,
+      repo,
+      path: cleanPath,
+      content: String(content ?? ""),
+      message: String(message || `update ${cleanPath}`).trim(),
+      branch: branch || "main",
+      token: resolvedToken,
+      fetchImpl,
+      storage,
+    });
+    const lastUpdate = recordLastGitHubUpdate(
+      {
+        kind: "file",
+        title: res.skipped ? `Verified ${cleanPath} up to date` : `Pushed ${cleanPath} to ${repo}`,
+        repo: `${resolvedOwner}/${repo}`,
+        path: cleanPath,
+        url: res.commitUrl || `https://github.com/${resolvedOwner}/${repo}/blob/${branch || "main"}/${cleanPath}`,
+        status: res.skipped ? "synced" : "pushed",
+      },
+      { uid, storage }
+    );
+    return {
+      ok: true,
+      skipped: Boolean(res.skipped),
+      sha: res.sha || "",
+      commitUrl: res.commitUrl || "",
+      htmlUrl: res.htmlUrl || "",
+      lastUpdate,
+    };
+  } catch (err) {
+    if (err instanceof GitHubApiError && err.status === 401) {
+      return { ok: false, authLost: true, error: err.message };
+    }
+    return { ok: false, error: err?.message || `Could not push ${cleanPath}.` };
+  }
 }

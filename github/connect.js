@@ -1,4 +1,4 @@
-﻿import {
+import {
   GitHubApiError,
   clearGitHubAuth,
   getRepoFile,
@@ -114,6 +114,130 @@ export function getGitHubConnection({ storage = null } = {}) {
   return readGitHubAuth(storage);
 }
 
+function normalizeRepoItem(repo = {}, fallbackOwner = "") {
+  const owner = repo?.owner?.login || fallbackOwner;
+  return {
+    id: repo?.id || `${owner}/${repo?.name || ""}`,
+    name: repo?.name || "",
+    repoName: repo?.name || "",
+    fullName: repo?.full_name || `${owner}/${repo?.name || ""}`,
+    owner,
+    private: Boolean(repo?.private),
+    defaultBranch: repo?.default_branch || "main",
+    description: repo?.description || "",
+    language: repo?.language || "",
+    htmlUrl: repo?.html_url || `https://github.com/${owner}/${repo?.name || ""}`,
+    updatedAt: repo?.updated_at || repo?.pushed_at || null,
+  };
+}
+
+export async function listUserRepos(login = "", { token = "", fetchImpl = null, storage = null } = {}) {
+  const owner = String(login || "").trim();
+  const auth = readGitHubAuth(storage);
+  const resolvedToken = token || auth?.token || "";
+  let list = null;
+
+  if (resolvedToken) {
+    try {
+      const owned = await githubRequest("/user/repos?sort=updated&affiliation=owner&per_page=100", {
+        token: resolvedToken,
+        fetchImpl,
+        storage,
+      });
+      if (Array.isArray(owned)) list = owned;
+    } catch (err) {
+      if (err instanceof GitHubApiError && err.status === 401) throw err;
+      list = null;
+    }
+  }
+
+  if (!list) {
+    if (!owner) {
+      throw new GitHubApiError("GitHub username is required.", { status: 400, code: "missing_login" });
+    }
+    const publicList = await githubRequest(`/users/${encodeURIComponent(owner)}/repos?sort=updated&per_page=100`, {
+      token: resolvedToken,
+      fetchImpl,
+      storage,
+    });
+    list = Array.isArray(publicList) ? publicList : [];
+  }
+
+  return list
+    .filter((repo) => repo && repo.name)
+    .map((repo) => normalizeRepoItem(repo, owner))
+    .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+}
+
+export async function listRepoContents(owner, repo, { path = "", ref = "", token = "", fetchImpl = null, storage = null } = {}) {
+  const cleanOwner = encodeURIComponent(String(owner || "").trim());
+  const cleanRepo = encodeURIComponent(String(repo || "").trim());
+  const cleanPath = String(path || "")
+    .replace(/^\/+|\/+$/g, "")
+    .split("/")
+    .filter(Boolean)
+    .map((s) => encodeURIComponent(s))
+    .join("/");
+  const endpoint = `/repos/${cleanOwner}/${cleanRepo}/contents${cleanPath ? `/${cleanPath}` : ""}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`;
+  try {
+    const data = await githubRequest(endpoint, { token, fetchImpl, storage });
+    const items = Array.isArray(data) ? data : data ? [data] : [];
+    return items
+      .filter((item) => item && item.path)
+      .map((item) => ({
+        name: item.name,
+        path: item.path,
+        type: item.type || "file",
+        size: Number(item.size) || 0,
+        sha: item.sha || "",
+        htmlUrl: item.html_url || "",
+      }))
+      .sort((a, b) => {
+        if (a.type !== b.type) return a.type === "dir" ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+  } catch (err) {
+    if (err instanceof GitHubApiError && err.status === 404) return [];
+    throw err;
+  }
+}
+
+export async function createRepository({
+  name,
+  description = "Created with EXIOMATE",
+  isPrivate = false,
+  autoInit = true,
+  token = "",
+  fetchImpl = null,
+  storage = null,
+} = {}) {
+  const repoName = String(name || "").trim();
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(repoName)) {
+    throw new GitHubApiError("Use letters, numbers, dots, underscores, or dashes for repository names.", {
+      status: 400,
+      code: "invalid_repo_name",
+    });
+  }
+  const created = await githubRequest("/user/repos", {
+    method: "POST",
+    token,
+    body: {
+      name: repoName,
+      private: Boolean(isPrivate),
+      public: !isPrivate,
+      auto_init: autoInit !== false,
+      description: String(description || "").trim(),
+    },
+    fetchImpl,
+    storage,
+  });
+  const normalized = normalizeRepoItem(created, created?.owner?.login || "");
+  return {
+    ...normalized,
+    raw: created,
+  };
+}
+
 export async function detectProfileRepo(login, { token = "", fetchImpl = null, storage = null } = {}) {
   const owner = String(login || "").trim();
   if (!owner) {
@@ -164,26 +288,15 @@ export async function createProfileRepo(
       code: "missing_login",
     });
   }
-  const created = await githubRequest("/user/repos", {
-    method: "POST",
+  return createRepository({
+    name: owner,
+    description,
+    isPrivate: false,
+    autoInit: true,
     token,
-    body: {
-      name: owner,
-      private: false,
-      public: true,
-      auto_init: true,
-      description,
-    },
     fetchImpl,
     storage,
   });
-  return {
-    owner: created?.owner?.login || owner,
-    repoName: created?.name || owner,
-    defaultBranch: created?.default_branch || "main",
-    htmlUrl: created?.html_url || `https://github.com/${owner}/${owner}`,
-    raw: created,
-  };
 }
 
 export async function ensureGhPagesBranchAndPages(

@@ -28,6 +28,9 @@ export {
   connectGitHubWithToken,
   disconnectGitHub,
   getGitHubConnection,
+  listUserRepos,
+  listRepoContents,
+  createRepository,
   detectProfileRepo,
   createProfileRepo,
   ensureGhPagesBranchAndPages,
@@ -70,5 +73,7 @@ export {
   shouldAutoSyncProfile,
   markAutoProfileSynced,
   handleAutoPushAfterSolve,
+  pushTrackSolutionsBatch,
+  pushCustomRepoFile,
 } from "./sync.js?v=20261211d";
 

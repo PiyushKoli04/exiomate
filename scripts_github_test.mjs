@@ -19,8 +19,11 @@ import {
 import {
   connectGitHubWithToken,
   createProfileRepo,
+  createRepository,
   detectProfileRepo,
   ensureGhPagesBranchAndPages,
+  listRepoContents,
+  listUserRepos,
 } from "./github/connect.js?v=20261211d";
 import {
   ALGOVERSE_END,
@@ -46,7 +49,9 @@ import {
   formatSolutionSource,
   handleAutoPushAfterSolve,
   markAutoProfileSynced,
+  pushCustomRepoFile,
   pushSolvedProblem,
+  pushTrackSolutionsBatch,
   syncProfileToGitHub,
 } from "./github/sync.js?v=20261211d";
 import { isValidCodeSyntax } from "./firebase/premium.js?v=20261211d";
@@ -515,6 +520,101 @@ await test("11. syncProfileToGitHub pushes workflow, build script, enables Pages
   assert.equal(isValidCodeSyntax("ALGO-1234-5678-90IO"), false);
   assert.equal(buildProblemFilePath({ problem: { id: "p1", topicId: "t1" }, topic: { level: 3, title: "Data Types" }, track: { language: "python" } }), "03-data-types/p1.py");
   assert.ok(formatSolutionSource({ problem: { title: "Demo", difficulty: "easy" }, code: "x=1" }).startsWith("# EXIOMATE"));
+});
+
+await test("12. listUserRepos, createRepository, listRepoContents, pushCustomRepoFile, and pushTrackSolutionsBatch work together", async () => {
+  const storage = createMemoryStorage();
+  const repoFiles = new Map();
+  let createdPayload = null;
+  const mockFetch = async (url, init = {}) => {
+    const method = (init.method || "GET").toUpperCase();
+    if (url.startsWith("https://api.github.com/user/repos?")) {
+      return jsonResponse(200, [
+        { id: 1, name: "existing-notes", private: true, default_branch: "main", updated_at: "2026-12-10T10:00:00Z", owner: { login: "ada" }, html_url: "https://github.com/ada/existing-notes" },
+      ]);
+    }
+    if (url === "https://api.github.com/user/repos" && method === "POST") {
+      createdPayload = JSON.parse(init.body);
+      return jsonResponse(201, {
+        id: 2,
+        name: createdPayload.name,
+        private: createdPayload.private,
+        default_branch: "main",
+        owner: { login: "ada" },
+        html_url: `https://github.com/ada/${createdPayload.name}`,
+      });
+    }
+    if (url.startsWith("https://api.github.com/repos/ada/existing-notes/contents?ref=main")) {
+      return jsonResponse(200, [
+        { name: "README.md", path: "README.md", type: "file", size: 40, sha: "r_sha" },
+      ]);
+    }
+    if (url.startsWith("https://api.github.com/repos/ada/custom-repo") && method === "GET" && !url.includes("/contents/")) {
+      return jsonResponse(200, { name: "custom-repo", default_branch: "main", owner: { login: "ada" }, html_url: "https://github.com/ada/custom-repo" });
+    }
+    const mCont = url.match(/\/repos\/ada\/([^/]+)\/contents\/([^?]+)/);
+    if (mCont) {
+      const key = `${mCont[1]}:${decodeURIComponent(mCont[2])}`;
+      if (method === "GET") {
+        if (repoFiles.has(key)) {
+          const item = repoFiles.get(key);
+          return jsonResponse(200, { sha: item.sha, content: encodeBase64Utf8(item.text) });
+        }
+        return jsonResponse(404, { message: "Not Found" });
+      }
+      if (method === "PUT") {
+        const body = JSON.parse(init.body);
+        repoFiles.set(key, { sha: "sha_1", text: decodeBase64Utf8(body.content) });
+        return jsonResponse(201, {
+          content: { sha: "sha_1", html_url: `https://github.com/ada/${mCont[1]}/blob/main/${mCont[2]}` },
+          commit: { sha: "c_1", html_url: `https://github.com/ada/${mCont[1]}/commit/c_1` },
+        });
+      }
+    }
+    throw new Error(`Unexpected mock url: ${method} ${url}`);
+  };
+
+  const repos = await listUserRepos("ada", { token: "tok", fetchImpl: mockFetch, storage });
+  assert.equal(repos.length, 1);
+  assert.equal(repos[0].name, "existing-notes");
+  assert.equal(repos[0].private, true);
+
+  const created = await createRepository({ name: "custom-repo", isPrivate: true, token: "tok", fetchImpl: mockFetch, storage });
+  assert.equal(created.name, "custom-repo");
+  assert.equal(createdPayload.private, true);
+  assert.equal(createdPayload.auto_init, true);
+
+  const entries = await listRepoContents("ada", "existing-notes", { ref: "main", token: "tok", fetchImpl: mockFetch, storage });
+  assert.equal(entries[0].path, "README.md");
+
+  const customPush = await pushCustomRepoFile({
+    owner: "ada",
+    repo: "existing-notes",
+    path: "study.md",
+    content: "# Notes\nDay 1",
+    message: "add study notes",
+    token: "tok",
+    uid: "u1",
+    fetchImpl: mockFetch,
+    storage,
+  });
+  assert.equal(customPush.ok, true);
+  assert.equal(repoFiles.get("existing-notes:study.md").text, "# Notes\nDay 1");
+
+  const batchRes = await pushTrackSolutionsBatch({
+    profile: { uid: "u1", github: { login: "ada" } },
+    track: { id: "python", title: "Python Mastery", language: "python" },
+    items: [{ problem: { id: "py-hello", topicId: "py-intro", title: "Hello", difficulty: "easy" }, topic: { level: 1, title: "Intro" }, code: 'print("Hi")' }],
+    repoName: "custom-repo",
+    owner: "ada",
+    token: "tok",
+    uid: "u1",
+    fetchImpl: mockFetch,
+    storage,
+  });
+  assert.equal(batchRes.ok, true);
+  assert.equal(batchRes.pushed, 1);
+  assert.ok(repoFiles.get("custom-repo:01-intro/py-hello.py").text.includes('print("Hi")'));
 });
 
 console.log(`\nGitHub test suite: ${passed} passed, 0 failed.`);
