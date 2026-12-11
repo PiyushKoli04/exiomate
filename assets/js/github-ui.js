@@ -5,6 +5,8 @@ import {
   GitHubApiError,
   readGitHubAuth,
   readGitHubQueue,
+  readLastGitHubUpdate,
+  recordLastGitHubUpdate,
 } from "../../github/api.js";
 import {
   checkPagesStatus,
@@ -130,6 +132,7 @@ export function mountGitHubCard(
       pagesUrl: patch.pagesUrl !== undefined ? patch.pagesUrl : prev.pagesUrl || "",
       pagesStatus: patch.pagesStatus !== undefined ? patch.pagesStatus : prev.pagesStatus || "",
       lastSyncedAt: patch.lastSyncedAt !== undefined ? patch.lastSyncedAt : prev.lastSyncedAt || null,
+      lastUpdate: patch.lastUpdate !== undefined ? patch.lastUpdate : prev.lastUpdate || null,
     };
     profile = await saveProfile({ github: next });
     if (typeof onProfileUpdated === "function") onProfileUpdated(profile);
@@ -143,10 +146,22 @@ export function mountGitHubCard(
       const detected = await detectProfileRepo(login, { token: authToken });
       if (detected.exists) {
         pendingCreateRepo = false;
+        const upd = recordLastGitHubUpdate(
+          {
+            kind: "repo",
+            title: `Connected ${detected.owner}/${detected.repoName}`,
+            repo: `${detected.owner}/${detected.repoName}`,
+            path: "README.md",
+            url: detected.htmlUrl,
+            status: "connected",
+          },
+          { uid: profile?.uid || "" }
+        );
         await saveGithubMeta({
           login,
           profileRepo: detected.repoName,
           defaultBranch: detected.defaultBranch,
+          lastUpdate: upd,
         });
         toast(`Detected profile repo ${detected.owner}/${detected.repoName}.`, "success");
       } else {
@@ -212,10 +227,21 @@ export function mountGitHubCard(
     try {
       const created = await createProfileRepo(login, { token: auth.token });
       pendingCreateRepo = false;
+      const upd = recordLastGitHubUpdate(
+        {
+          kind: "repo",
+          title: `Created profile repo ${created.owner}/${created.repoName}`,
+          repo: `${created.owner}/${created.repoName}`,
+          url: created.htmlUrl,
+          status: "created",
+        },
+        { uid: profile?.uid || "" }
+      );
       await saveGithubMeta({
         login,
         profileRepo: created.repoName,
         defaultBranch: created.defaultBranch,
+        lastUpdate: upd,
       });
       toast(`Created ${login}/${created.repoName}. Ready to push!`, "success");
     } catch (err) {
@@ -263,6 +289,7 @@ export function mountGitHubCard(
           pagesUrl: res.pagesUrl,
           pagesStatus: res.pagesStatus,
           lastSyncedAt: res.lastSyncedAt,
+          lastUpdate: res.lastUpdate || readLastGitHubUpdate({ uid: profile?.uid || "", profile }),
         });
         toast(
           res.workflowWarning

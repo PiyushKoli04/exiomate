@@ -1,6 +1,8 @@
 import { initAppPage } from "../app.js";
 import { getProblem, getProblemsForTopic } from "../../../data/catalog.js";
 import { getProfile, getSolved, getSolvedIds, heatmapCounts, isSolved, streakInfo } from "../../../firebase/firestore.js";
+import { readGitHubAuth, readGitHubQueue, readLastGitHubUpdate } from "../../../github/api.js";
+import { resolveProgressRepoName } from "../../../github/sync.js";
 import { renderHeatmap } from "../heatmap.js";
 import {
   getContinueTarget,
@@ -38,6 +40,10 @@ if (boot) {
   window.addEventListener("algoverse:synced", (event) => {
     if (event.detail?.changed) initDashboard();
   });
+  const refreshGitHubCard = () => renderDashboardGitHub(getProfile());
+  window.addEventListener("algoverse:github-changed", refreshGitHubCard);
+  window.addEventListener("algoverse:github-auth-lost", refreshGitHubCard);
+  window.addEventListener("algoverse:github-updated", refreshGitHubCard);
 }
 
 function topicProgress(topic) {
@@ -165,6 +171,107 @@ function initDashboard() {
   renderPlan({ heatmap, continueTarget, solvedCount });
   renderStreak({ streak, heatmap, weekKeys });
   renderGoal({ solvedCount, nextTopic });
+  renderDashboardGitHub(profile);
+}
+
+function renderDashboardGitHub(profile = getProfile()) {
+  const host = $("#dash-github-card");
+  if (!host) return;
+  const resolved = profile || {};
+  const auth = readGitHubAuth();
+  const meta = resolved.github || {};
+  const login = auth?.login || meta.login || "";
+  const hasToken = Boolean(auth?.token);
+  const authLost = Boolean(meta.login && !hasToken);
+  const queue = readGitHubQueue({ uid: resolved.uid || "" });
+  const lastUpdate = readLastGitHubUpdate({ uid: resolved.uid || "", profile: resolved });
+  const trackRepo = resolveProgressRepoName(resolved, ACTIVE_TRACK);
+  const profileRepo = meta.profileRepo ? `${login}/${meta.profileRepo}` : "";
+  const repoHref =
+    meta.pagesUrl ||
+    (login && (meta.profileRepo || trackRepo)
+      ? `https://github.com/${encodeURIComponent(login)}/${encodeURIComponent(meta.profileRepo || trackRepo)}`
+      : "");
+
+  let chipClass = "";
+  let chipText = "Not connected";
+  if (authLost) {
+    chipClass = "chip-danger";
+    chipText = "Reconnect needed";
+  } else if (queue.length) {
+    chipClass = "chip-gold";
+    chipText = `${queue.length} queued`;
+  } else if (hasToken && login) {
+    chipClass = "chip-mint";
+    chipText = `@${login}`;
+  }
+
+  let updateHtml = "";
+  if (lastUpdate && lastUpdate.title) {
+    const toneClass =
+      lastUpdate.status === "queued"
+        ? "is-queued"
+        : lastUpdate.status === "error"
+        ? "is-error"
+        : "is-ok";
+    const when = lastUpdate.at ? formatRelative(lastUpdate.at) : "";
+    updateHtml = `
+      <div class="dash-gh-update ${toneClass}">
+        <div class="dash-gh-update-head">
+          <span>Last GitHub update</span>
+          ${when ? `<time>${escapeHTML(when)}</time>` : ""}
+        </div>
+        <strong>${escapeHTML(lastUpdate.title)}</strong>
+        ${
+          lastUpdate.repo
+            ? `<small>${escapeHTML(lastUpdate.repo)}${lastUpdate.path ? ` · ${escapeHTML(lastUpdate.path)}` : ""}</small>`
+            : ""
+        }
+        ${
+          lastUpdate.url
+            ? `<a class="dash-gh-commit-link" href="${escapeHTML(lastUpdate.url)}" target="_blank" rel="noopener">View update ${icon("external", 11)}</a>`
+            : ""
+        }
+      </div>`;
+  } else if (meta.lastSyncedAt) {
+    updateHtml = `
+      <div class="dash-gh-update is-ok">
+        <div class="dash-gh-update-head">
+          <span>Last GitHub update</span>
+          <time>${escapeHTML(formatRelative(meta.lastSyncedAt))}</time>
+        </div>
+        <strong>Profile README &amp; animated heatmap updated</strong>
+        ${profileRepo ? `<small>${escapeHTML(profileRepo)}</small>` : ""}
+      </div>`;
+  } else {
+    updateHtml = `
+      <p class="dash-gh-empty">${
+        authLost
+          ? `Session expired for @${escapeHTML(meta.login)}. Reconnect on the GitHub page to resume pushes.`
+          : hasToken && login
+          ? `Connected as @${escapeHTML(login)} · No pushes yet for ${escapeHTML(trackRepo)}.`
+          : `Push solved ${escapeHTML(ACTIVE_TRACK.title)} code to ${escapeHTML(trackRepo)} and publish your animated heatmap README.`
+      }</p>`;
+  }
+
+  host.innerHTML = `
+    <div class="side-confirm-top">
+      <span class="side-confirm-icon">${icon("github", 16)}</span>
+      <span class="chip ${chipClass}">${escapeHTML(chipText)}</span>
+    </div>
+    <span class="side-confirm-label">GitHub &amp; portfolio</span>
+    <strong>${authLost ? "Reconnect GitHub" : hasToken ? "GitHub sync" : "Configure GitHub"}</strong>
+    ${updateHtml}
+    <div class="dash-gh-actions">
+      <a class="btn ${hasToken ? "btn-soft" : "btn-primary"} btn-sm" href="github.html">
+        ${icon(authLost ? "refresh" : "github", 13)} ${authLost ? "Reconnect GitHub" : hasToken ? "Manage GitHub" : "Configure GitHub"}
+      </a>
+      ${
+        repoHref && hasToken
+          ? `<a class="btn btn-ghost btn-sm" href="${escapeHTML(repoHref)}" target="_blank" rel="noopener" aria-label="Open on GitHub">${icon("external", 13)}</a>`
+          : ""
+      }
+    </div>`;
 }
 
 function renderContinueHero(target) {

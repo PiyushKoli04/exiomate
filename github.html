@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GitHub Sync — EXIOMATE</title>
+  <meta name="description"
+    content="Connect GitHub, auto-push course solutions, and publish your animated EXIOMATE activity README and static profile page." />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#f7f7f8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="EXIOMATE" />
+  <link rel="canonical" href="https://exiomate.syntaxsyndicate.co.in/github.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EXIOMATE" />
+  <meta property="og:title" content="GitHub Sync — EXIOMATE" />
+  <meta property="og:description"
+    content="Connect GitHub, auto-push course solutions, and publish your animated EXIOMATE activity README and static profile page." />
+  <meta property="og:image" content="https://exiomate.syntaxsyndicate.co.in/assets/images/og-cover.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/images/favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/images/icon-192.png" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+  <link rel="modulepreload" href="assets/js/app.js" />
+  <link rel="modulepreload" href="assets/js/utils.js" />
+  <link rel="modulepreload" href="firebase/auth.js?v=20261211" />
+  <link rel="modulepreload" href="firebase/firestore.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
+  <link rel="stylesheet" href="assets/css/base.css?v=20261211" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261211" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261211" />
+  <script src="assets/js/boot.js?v=20261211"></script>
+</head>
+
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="page-content">
+      <div class="github-page">
+        <header class="settings-hero github-hero">
+          <div class="github-hero-top">
+            <span class="eyebrow">GitHub integration</span>
+            <span class="chip" id="gh-page-chip">Checking status</span>
+          </div>
+          <h1>Configure &amp; manage GitHub.</h1>
+          <p>Push real solved code to your course repositories and maintain your animated heatmap README and static portfolio page automatically.</p>
+          <div class="github-hero-actions">
+            <a class="btn btn-ghost btn-sm" href="dashboard.html">
+              <span data-icon="arrow-left" data-size="14"></span> Back to overview
+            </a>
+            <a class="btn btn-soft btn-sm" href="profile.html">
+              <span data-icon="user" data-size="14"></span> View EXIOMATE profile
+            </a>
+          </div>
+        </header>
+
+        <div class="settings-banner" id="gh-demo-banner" hidden>
+          <span data-icon="info" data-size="15"></span>
+          <span><b>Demo mode is active.</b> Use a Personal Access Token (PAT) here to test real or mocked GitHub pushes. Tokens stay in this browser only.</span>
+        </div>
+
+        <div class="github-layout">
+          <div class="github-main">
+            <section class="settings-card" id="github-workspace"></section>
+          </div>
+
+          <aside class="github-side">
+            <section class="settings-card github-side-card" id="gh-last-update-card">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="clock" data-size="16"></span>
+                <div>
+                  <h2>Last GitHub update</h2>
+                  <p>Most recent commit, sync, or queued push recorded on this device.</p>
+                </div>
+              </div>
+              <div id="gh-last-update-body"></div>
+            </section>
+
+            <section class="settings-card github-side-card" id="gh-track-repos-card">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" data-icon="layers" data-size="16"></span>
+                <div>
+                  <h2>Course repositories</h2>
+                  <p>Solved files commit separately from your GitHub profile README repo.</p>
+                </div>
+              </div>
+              <div id="gh-track-repos-body"></div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="assets/js/pages/github.js?v=20261211"></script>
+</body>
+
+</html>
+

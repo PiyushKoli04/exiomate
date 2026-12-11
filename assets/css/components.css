@@ -130,10 +130,14 @@ body::before {
 
 .icon-btn,
 .icon-button-circle {
+  display: inline-grid;
+  place-items: center;
   width: 36px;
   height: 36px;
   border: 0;
   border-radius: 50%;
+  line-height: 1;
+  text-decoration: none;
   background: var(--pill-bg-idle);
   color: var(--pill-text-idle);
   transition: background 0.14s var(--ease), color 0.14s var(--ease), transform 0.12s var(--ease);
@@ -3782,5 +3786,235 @@ body::before {
 
   .public-default-notice-actions .btn {
     flex: 1;
+  }
+}
+
+/* ------------------------------------------- GitHub page & Dashboard card -- */
+.github-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.github-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.github-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.github-hero .btn-ghost {
+  color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.github-hero .btn-ghost:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.github-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.9fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.github-main,
+.github-side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.github-side-card .settings-card-head {
+  margin-bottom: 12px;
+}
+
+.gh-update-summary {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.gh-update-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gh-update-top small {
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.gh-update-summary strong {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.gh-update-repo {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.gh-update-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--accent-deep);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.gh-side-empty {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.gh-track-repo-list {
+  display: grid;
+  gap: 8px;
+}
+
+.gh-track-repo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.gh-track-repo-item strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+
+.gh-track-repo-item span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.gh-track-repo-edit {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.dash-github-card {
+  gap: 6px;
+}
+
+.dash-gh-empty {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.dash-gh-update {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.dash-gh-update.is-ok {
+  border-color: color-mix(in srgb, var(--mint) 32%, var(--line));
+}
+
+.dash-gh-update.is-queued {
+  border-color: color-mix(in srgb, var(--gold) 42%, var(--line));
+}
+
+.dash-gh-update.is-error {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+}
+
+.dash-gh-update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.dash-gh-update-head time {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.dash-gh-update strong {
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.dash-gh-update small {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.dash-gh-commit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--accent-deep);
+  margin-top: 2px;
+}
+
+.dash-gh-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dash-gh-actions .btn-primary,
+.dash-gh-actions .btn-soft {
+  flex: 1;
+  justify-content: center;
+}
+
+@media (max-width: 960px) {
+  .github-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

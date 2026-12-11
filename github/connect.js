@@ -1,4 +1,3 @@
-import { linkOrSignInGitHub } from "../firebase/auth.js";
 import {
   GitHubApiError,
   clearGitHubAuth,
@@ -7,6 +6,45 @@ import {
   readGitHubAuth,
   saveGitHubAuth,
 } from "./api.js";
+
+async function invokeFirebaseGitHubOAuth({ allowPrivateRepos = false, includeWorkflowScope = true } = {}) {
+  const authMod = await import("../firebase/auth.js?v=20261211");
+  if (typeof authMod.linkOrSignInGitHub === "function") {
+    return authMod.linkOrSignInGitHub({ allowPrivateRepos, includeWorkflowScope });
+  }
+  if (typeof authMod.isDemo === "function" && authMod.isDemo()) {
+    throw new Error("GitHub OAuth popup is unavailable in local demo mode. Use a fine-grained Personal Access Token below.");
+  }
+  const { auth, api } = await authMod.loadFirebase();
+  const provider = new api.GithubAuthProvider();
+  provider.addScope("public_repo");
+  if (allowPrivateRepos) provider.addScope("repo");
+  if (includeWorkflowScope) provider.addScope("workflow");
+  provider.setCustomParameters({ allow_signup: "true" });
+
+  let result;
+  if (auth.currentUser) {
+    try {
+      result = await api.linkWithPopup(auth.currentUser, provider);
+    } catch (linkErr) {
+      if (linkErr?.code === "auth/provider-already-linked") {
+        result = await api.reauthenticateWithPopup(auth.currentUser, provider);
+      } else {
+        throw linkErr;
+      }
+    }
+  } else {
+    result = await api.signInWithPopup(auth, provider);
+  }
+  const credential = api.GithubAuthProvider.credentialFromResult(result);
+  const additional = typeof api.getAdditionalUserInfo === "function" ? api.getAdditionalUserInfo(result) : null;
+  return {
+    user: authMod.mapUser ? authMod.mapUser(result?.user) : result?.user || null,
+    accessToken: credential?.accessToken || "",
+    loginHint: additional?.username || additional?.profile?.login || "",
+    avatarHint: additional?.profile?.avatar_url || result?.user?.photoURL || "",
+  };
+}
 
 export async function connectGitHubWithToken(token, { fetchImpl = null, storage = null } = {}) {
   const clean = String(token || "").trim();
@@ -30,7 +68,7 @@ export async function connectGitHubWithToken(token, { fetchImpl = null, storage 
 }
 
 export async function connectGitHubOAuth({ allowPrivateRepos = false, fetchImpl = null, storage = null } = {}) {
-  const oauth = await linkOrSignInGitHub({ allowPrivateRepos });
+  const oauth = await invokeFirebaseGitHubOAuth({ allowPrivateRepos });
   const token = oauth?.accessToken || "";
   if (!token) {
     throw new GitHubApiError("GitHub did not return an access token. Try reconnecting or use a Personal Access Token.", {

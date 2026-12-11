@@ -314,7 +314,7 @@ function renderProfile(profile, { own = false } = {}) {
                     readGitHubAuth()?.token && profile.github?.login && profile.github?.profileRepo
                       ? `<button class="btn btn-primary btn-sm" type="button" data-profile-gh-push>${icon("github", 14)} Push to GitHub</button>
                          ${profile.github?.pagesUrl ? `<a class="btn btn-ghost btn-sm" href="${escapeHTML(profile.github.pagesUrl)}" target="_blank" rel="noopener">${icon("external", 13)} Static GitHub page</a>` : ""}`
-                      : `<a class="btn btn-soft btn-sm" href="settings.html#github">${icon("github", 14)} ${profile.github?.login ? "Finish GitHub setup" : "Push to GitHub"}</a>`
+                      : `<a class="btn btn-soft btn-sm" href="github.html">${icon("github", 14)} ${profile.github?.login ? "Finish GitHub setup" : "Push to GitHub"}</a>`
                   }
                 </div>
                 <div class="settings-note">${icon("shield", 14)}<span>Only your profile details, heatmap, solved counts, streaks, and solved problems are shared. Raw activity logs stay private.</span></div>
@@ -356,7 +356,7 @@ function renderProfile(profile, { own = false } = {}) {
       const login = profile.github?.login || gh?.login || "";
       const repo = profile.github?.profileRepo || login;
       if (!gh?.token || !login) {
-        window.location.href = "settings.html#github";
+        window.location.href = "github.html";
         return;
       }
       pushBtn.disabled = true;
@@ -385,6 +385,7 @@ function renderProfile(profile, { own = false } = {}) {
               pagesUrl: res.pagesUrl,
               pagesStatus: res.pagesStatus,
               lastSyncedAt: res.lastSyncedAt,
+              ...(res.lastUpdate ? { lastUpdate: res.lastUpdate } : {}),
             },
           });
           toast("GitHub profile README & animated SVG updated!", "success");

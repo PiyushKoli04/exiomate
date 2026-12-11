@@ -1,6 +1,7 @@
 export {
   GITHUB_STORAGE_KEY,
   GITHUB_QUEUE_KEY,
+  GITHUB_LAST_UPDATE_KEY,
   GITHUB_API_ORIGIN,
   GitHubApiError,
   readGitHubAuth,
@@ -17,6 +18,9 @@ export {
   enqueueGitHubPush,
   removeGitHubQueueItem,
   clearGitHubQueue,
+  sanitizeGitHubUpdate,
+  recordLastGitHubUpdate,
+  readLastGitHubUpdate,
 } from "./api.js";
 
 export {

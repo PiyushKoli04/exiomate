@@ -9,7 +9,7 @@
     content="Manage your EXIOMATE profile, appearance, privacy, Companion settings, and account data." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#f7f7f8" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="EXIOMATE" />
   <link rel="canonical" href="https://exiomate.syntaxsyndicate.co.in/settings.html" />
   <meta property="og:type" content="website" />
@@ -30,15 +30,15 @@
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
   <link rel="modulepreload" href="assets/js/app.js" />
   <link rel="modulepreload" href="assets/js/utils.js" />
-  <link rel="modulepreload" href="firebase/auth.js" />
+  <link rel="modulepreload" href="firebase/auth.js?v=20261211" />
   <link rel="modulepreload" href="firebase/firestore.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261210" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261210" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261210" />
-  <script src="assets/js/boot.js?v=20261210"></script>
+  <link rel="stylesheet" href="assets/css/base.css?v=20261211" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261211" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261211" />
+  <script src="assets/js/boot.js?v=20261211"></script>
 </head>
 
 <body>
@@ -64,7 +64,6 @@
           <nav class="settings-nav" aria-label="Settings sections">
             <a href="#profile" class="is-active"><span data-icon="user" data-size="15"></span>Profile</a>
             <a href="#privacy"><span data-icon="shield" data-size="15"></span>Privacy</a>
-            <a href="#github"><span data-icon="github" data-size="15"></span>GitHub</a>
             <a href="#companion"><span data-icon="brain" data-size="15"></span>Companion</a>
             <a href="#account"><span data-icon="lock" data-size="15"></span>Account</a>
             <a href="#danger" class="danger"><span data-icon="refresh" data-size="15"></span>Data & reset</a>
@@ -155,8 +154,6 @@
               </div>
             </section>
 
-            <section class="settings-card" id="github"></section>
-
             <section class="settings-card" id="companion">
               <div class="settings-card-head">
                 <span class="settings-card-icon" data-icon="brain" data-size="17"></span>
@@ -227,6 +224,15 @@
               </div>
               <div class="settings-row">
                 <div class="settings-row-copy">
+                  <strong>GitHub portfolio &amp; sync</strong>
+                  <span>Connect GitHub, choose repositories, and preview your animated profile README on the GitHub page.</span>
+                </div>
+                <div class="settings-row-control">
+                  <a class="btn btn-soft btn-sm" href="github.html"><span data-icon="github" data-size="13"></span>Open GitHub page</a>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-copy">
                   <strong>Sign out</strong>
                   <span>Your local progress stays on this device.</span>
                 </div>
@@ -269,7 +275,7 @@
     </main>
   </div>
 
-  <script type="module" src="assets/js/pages/settings.js?v=20261210"></script>
+  <script type="module" src="assets/js/pages/settings.js?v=20261211"></script>
 </body>
 
 </html>

@@ -7,6 +7,7 @@ import {
   putRepoFile,
   readGitHubAuth,
   readGitHubQueue,
+  recordLastGitHubUpdate,
   removeGitHubQueueItem,
 } from "./api.js";
 import { checkPagesStatus, ensureGhPagesBranchAndPages } from "./connect.js";
@@ -188,6 +189,19 @@ export async function pushSolvedProblem({
       storage,
     });
     removeGitHubQueueItem(queueItem.id, { uid, storage });
+    const lastUpdate = recordLastGitHubUpdate(
+      {
+        kind: "solve",
+        title: result.skipped
+          ? `Verified ${problem?.title || problem?.id} up to date`
+          : `Pushed "${problem?.title || problem?.id}"`,
+        repo: `${repoInfo.owner}/${repoInfo.repoName}`,
+        path: filePath,
+        url: result.commitUrl || repoInfo.htmlUrl,
+        status: result.skipped ? "synced" : "pushed",
+      },
+      { uid, storage }
+    );
     return {
       ok: true,
       skipped: Boolean(result.skipped),
@@ -196,6 +210,7 @@ export async function pushSolvedProblem({
       path: filePath,
       commitUrl: result.commitUrl || repoInfo.htmlUrl,
       htmlUrl: result.htmlUrl || `${repoInfo.htmlUrl}/blob/${repoInfo.defaultBranch}/${filePath}`,
+      lastUpdate,
     };
   } catch (err) {
     if (err instanceof GitHubApiError && err.status === 401) {
@@ -203,6 +218,16 @@ export async function pushSolvedProblem({
     }
     if (queueOnFail && err instanceof GitHubApiError && (err.status === 0 || err.status === 429 || err.status >= 500)) {
       enqueueGitHubPush(queueItem, { uid, storage });
+      recordLastGitHubUpdate(
+        {
+          kind: "queued",
+          title: `Queued "${problem?.title || problem?.id}" for GitHub retry`,
+          repo: `${resolvedOwner}/${resolvedRepo}`,
+          path: filePath,
+          status: "queued",
+        },
+        { uid, storage }
+      );
       return { ok: false, queued: true, error: `${err.message} Saved to retry queue.` };
     }
     return { ok: false, error: err?.message || "Could not push solution to GitHub." };
@@ -396,6 +421,26 @@ export async function syncProfileToGitHub({
       : "pending";
 
     removeGitHubQueueItem(`profile:${resolvedOwner}/${resolvedRepo}`, { uid, storage });
+    const commitUrl =
+      readmeRes?.commitUrl ||
+      dataRes?.commitUrl ||
+      svgRes?.commitUrl ||
+      `https://github.com/${resolvedOwner}/${resolvedRepo}`;
+    const skippedAll = Boolean(svgRes?.skipped && dataRes?.skipped && readmeRes?.skipped);
+    const lastUpdate = recordLastGitHubUpdate(
+      {
+        kind: "profile",
+        title: skippedAll
+          ? "Profile README & animated heatmap already up to date"
+          : "Updated profile README & animated heatmap SVG",
+        repo: `${resolvedOwner}/${resolvedRepo}`,
+        path: "README.md",
+        url: commitUrl,
+        status: skippedAll ? "synced" : "pushed",
+        at: nowIso,
+      },
+      { uid, storage }
+    );
 
     return {
       ok: true,
@@ -406,12 +451,9 @@ export async function syncProfileToGitHub({
       pagesUrl: finalPagesUrl,
       pagesStatus: finalPagesStatus,
       ...(workflowWarning ? { workflowWarning } : {}),
-      commitUrl:
-        readmeRes?.commitUrl ||
-        dataRes?.commitUrl ||
-        svgRes?.commitUrl ||
-        `https://github.com/${resolvedOwner}/${resolvedRepo}`,
-      skippedAll: Boolean(svgRes?.skipped && dataRes?.skipped && readmeRes?.skipped),
+      commitUrl,
+      skippedAll,
+      lastUpdate,
     };
   } catch (err) {
     if (err instanceof GitHubApiError && err.status === 401) {
@@ -428,6 +470,16 @@ export async function syncProfileToGitHub({
           trackTitles,
           activeTrackTitle,
           siteOrigin,
+        },
+        { uid, storage }
+      );
+      recordLastGitHubUpdate(
+        {
+          kind: "queued",
+          title: "Queued profile README & SVG update for retry",
+          repo: `${resolvedOwner}/${resolvedRepo}`,
+          path: "README.md",
+          status: "queued",
         },
         { uid, storage }
       );
@@ -507,6 +559,17 @@ export async function flushGitHubRetryQueue({
     }
   }
   const remaining = readGitHubQueue({ uid, storage }).length;
+  if (flushed > 0) {
+    recordLastGitHubUpdate(
+      {
+        kind: "retry",
+        title: `Retried ${flushed} queued GitHub push${flushed === 1 ? "" : "es"}`,
+        repo: profile?.github?.login ? `${profile.github.login}/${profile.github.profileRepo || profile.github.login}` : "",
+        status: "pushed",
+      },
+      { uid, storage }
+    );
+  }
   return { flushed, remaining, authLost };
 }
 
@@ -597,11 +660,27 @@ export async function handleAutoPushAfterSolve({
     }
   }
 
+  let combinedUpdate = fileRes.lastUpdate || null;
+  if (fileRes.ok && profileRes?.ok) {
+    combinedUpdate = recordLastGitHubUpdate(
+      {
+        kind: "solve",
+        title: `Pushed "${problem?.title || problem?.id}" & updated profile heatmap`,
+        repo: `${fileRes.owner}/${fileRes.repo}`,
+        path: fileRes.path,
+        url: fileRes.commitUrl || profileRes.commitUrl || "",
+        status: "pushed",
+      },
+      { uid, storage }
+    );
+  }
+
   return {
     pushed: Boolean(fileRes.ok),
     queued: Boolean(fileRes.queued || profileRes?.queued),
     fileResult: fileRes,
     profileResult: profileRes,
     profileDebounced: Boolean(profile?.github?.profileRepo && !profileRes),
+    lastUpdate: combinedUpdate || profileRes?.lastUpdate || fileRes.lastUpdate || null,
   };
 }

@@ -1,5 +1,5 @@
 import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js";
-import { loadFirebase } from "./auth.js";
+import { loadFirebase } from "./auth.js?v=20261211";
 import { getTrack } from "../data/catalog.js";
 
 const STORE_PREFIX = "algoverse:store:";
@@ -145,6 +145,20 @@ export function sanitizeGithub(value) {
       : "";
   const pagesStatus = typeof value.pagesStatus === "string" ? value.pagesStatus.trim().slice(0, 32) : "";
   const lastSyncedAt = value.lastSyncedAt ? String(value.lastSyncedAt).slice(0, 40) : null;
+  const rawLastUpdate = value.lastUpdate;
+  const rawUpdateUrl = typeof rawLastUpdate?.url === "string" ? rawLastUpdate.url.trim() : "";
+  const lastUpdate =
+    rawLastUpdate && typeof rawLastUpdate === "object" && !Array.isArray(rawLastUpdate) && rawLastUpdate.title
+      ? {
+          kind: String(rawLastUpdate.kind || "sync").trim().slice(0, 24),
+          title: String(rawLastUpdate.title || "").trim().slice(0, 140),
+          repo: String(rawLastUpdate.repo || "").trim().slice(0, 120),
+          path: String(rawLastUpdate.path || "").trim().slice(0, 160),
+          url: /^https:\/\//i.test(rawUpdateUrl) ? rawUpdateUrl.slice(0, 250) : "",
+          status: String(rawLastUpdate.status || "pushed").trim().slice(0, 24),
+          at: rawLastUpdate.at ? String(rawLastUpdate.at).slice(0, 40) : null,
+        }
+      : null;
   // Tokens are strictly forbidden on Firestore profiles — keep non-secret metadata only.
   return {
     login,
@@ -158,6 +172,7 @@ export function sanitizeGithub(value) {
     ...(pagesUrl ? { pagesUrl } : {}),
     ...(pagesStatus ? { pagesStatus } : {}),
     lastSyncedAt,
+    ...(lastUpdate ? { lastUpdate } : {}),
   };
 }
 

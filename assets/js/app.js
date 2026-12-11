@@ -1,4 +1,4 @@
-import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js";
+import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js?v=20261211";
 import { getProfile, getSolved, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js";
 import { hasGitHubAuth, readGitHubQueue } from "../../github/api.js";
 import { flushGitHubRetryQueue } from "../../github/sync.js";
@@ -167,6 +167,7 @@ function buildHeader(active) {
               </div>
             </div>
             <a href="profile.html" class="menu-link">${icon("user", 17)}Profile</a>
+            <a href="github.html" class="menu-link">${icon("github", 17)}GitHub</a>
             <a href="settings.html" class="menu-link">${icon("settings", 17)}Settings</a>
             <a href="progress.html" class="menu-link">${icon("progress", 17)}Progress${hasPendingSync() ? '<i class="sync-dot" title="Sync pending"></i>' : ""}</a>
             <button class="menu-link danger" data-signout type="button">${icon("logout", 17)}Sign out</button>
@@ -190,6 +191,7 @@ function buildHeader(active) {
       <div class="mobile-nav-grid">
         ${links}
         <a class="nav-link${active === "profile" ? " is-active" : ""}" href="profile.html">${icon("user", 17)}<span>Profile</span></a>
+        <a class="nav-link${active === "github" ? " is-active" : ""}" href="github.html">${icon("github", 17)}<span>GitHub</span></a>
         <a class="nav-link${active === "settings" ? " is-active" : ""}" href="settings.html">${icon("settings", 17)}<span>Settings</span></a>
       </div>
       <div class="mobile-nav-foot">

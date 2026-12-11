@@ -1,5 +1,5 @@
 import { initAppPage, refreshAppHeader } from "../app.js";
-import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js";
+import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js?v=20261211";
 import {
   changeUsername,
   exportData,
@@ -8,8 +8,7 @@ import {
   saveProfile,
   syncNow,
 } from "../../../firebase/firestore.js";
-import { getEntitlement } from "../../../firebase/premium.js";
-import { mountGitHubCard, mountPublicDefaultNotice } from "../github-ui.js";
+import { mountPublicDefaultNotice } from "../github-ui.js";
 import {
   $,
   $$,
@@ -61,19 +60,6 @@ function initSettings({ user, profile: bootProfile, demo }) {
       },
     });
   renderNotice();
-
-  const ghController = mountGitHubCard($("#github"), {
-    profile,
-    demo: demoMode,
-    onProfileUpdated: (updated) => {
-      profile = updated;
-      paintProfile();
-    },
-  });
-  getEntitlement({ force: false }).then(() => ghController?.refresh?.()).catch(() => {});
-  window.addEventListener("algoverse:github-changed", () => ghController?.refresh?.());
-  window.addEventListener("algoverse:github-auth-lost", () => ghController?.refresh?.());
-  window.addEventListener("algoverse:entitlement-changed", () => ghController?.refresh?.());
 
   const idleThreshold = readIdleThreshold();
   ensureIdleOption(idleThreshold);

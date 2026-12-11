@@ -1,5 +1,6 @@
 export const GITHUB_STORAGE_KEY = "algoverse:github";
 export const GITHUB_QUEUE_KEY = "algoverse:github-retry-queue";
+export const GITHUB_LAST_UPDATE_KEY = "algoverse:github-last-update";
 export const GITHUB_API_ORIGIN = "https://api.github.com";
 
 export class GitHubApiError extends Error {
@@ -350,4 +351,60 @@ export function removeGitHubQueueItem(id, { uid = "", storage = null } = {}) {
 export function clearGitHubQueue({ uid = "", storage = null } = {}) {
   return writeGitHubQueue([], { uid, storage });
 }
+
+export function lastUpdateKeyFor(uid = "anon") {
+  return uid ? `${GITHUB_LAST_UPDATE_KEY}:${uid}` : GITHUB_LAST_UPDATE_KEY;
+}
+
+export function sanitizeGitHubUpdate(update = {}) {
+  if (!update || typeof update !== "object" || Array.isArray(update)) return null;
+  const rawUrl = typeof update.url === "string" ? update.url.trim() : "";
+  return {
+    kind: String(update.kind || "sync").trim().slice(0, 24),
+    title: String(update.title || "").trim().slice(0, 140),
+    repo: String(update.repo || "").trim().slice(0, 120),
+    path: String(update.path || "").trim().slice(0, 160),
+    url: /^https:\/\//i.test(rawUrl) ? rawUrl.slice(0, 250) : "",
+    status: String(update.status || "pushed").trim().slice(0, 24),
+    at: update.at ? String(update.at).slice(0, 40) : new Date().toISOString(),
+  };
+}
+
+export function recordLastGitHubUpdate(update, { uid = "", storage = null } = {}) {
+  const clean = sanitizeGitHubUpdate(update);
+  if (!clean) return null;
+  const store = resolveStorage(storage);
+  if (store) {
+    try {
+      store.setItem(lastUpdateKeyFor(uid), JSON.stringify(clean));
+    } catch {
+      /* ignore */
+    }
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("algoverse:github-updated", { detail: clean }));
+  }
+  return clean;
+}
+
+export function readLastGitHubUpdate({ uid = "", profile = null, storage = null } = {}) {
+  const store = resolveStorage(storage);
+  let localUpdate = null;
+  if (store) {
+    try {
+      const raw = store.getItem(lastUpdateKeyFor(uid));
+      localUpdate = raw ? sanitizeGitHubUpdate(JSON.parse(raw)) : null;
+    } catch {
+      localUpdate = null;
+    }
+  }
+  const remoteUpdate = profile?.github?.lastUpdate ? sanitizeGitHubUpdate(profile.github.lastUpdate) : null;
+  if (!localUpdate && !remoteUpdate) return null;
+  if (!localUpdate) return remoteUpdate;
+  if (!remoteUpdate) return localUpdate;
+  const localTs = Date.parse(localUpdate.at || "") || 0;
+  const remoteTs = Date.parse(remoteUpdate.at || "") || 0;
+  return localTs >= remoteTs ? localUpdate : remoteUpdate;
+}
+
 

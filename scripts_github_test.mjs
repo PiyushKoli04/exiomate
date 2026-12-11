@@ -13,6 +13,7 @@ import {
   putRepoFile,
   readGitHubAuth,
   readGitHubQueue,
+  readLastGitHubUpdate,
   saveGitHubAuth,
 } from "./github/api.js";
 import {
@@ -474,6 +475,8 @@ await test("11. syncProfileToGitHub pushes workflow, build script, enables Pages
   assert.equal(pagesCreated, true);
   assert.equal(syncRes.pagesUrl, "https://ada.github.io/ada/");
   assert.equal(syncRes.pagesStatus, "ready");
+  assert.ok(syncRes.lastUpdate);
+  assert.equal(readLastGitHubUpdate({ uid: "u1", storage }).repo, "ada/ada");
   assert.ok(written.has(PROFILE_WORKFLOW_PATH));
   assert.ok(written.get(PROFILE_WORKFLOW_PATH).includes("GITHUB_TOKEN") === false || written.get(PROFILE_WORKFLOW_PATH).includes("contents: write"));
   assert.ok(written.get("README.md").startsWith("# Personal Bio\nHello!"));

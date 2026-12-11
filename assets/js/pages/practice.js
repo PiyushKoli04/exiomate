@@ -1001,7 +1001,7 @@ function initPractice() {
       host.innerHTML = `
         <div class="completion-gh-row">
           <span class="completion-gh-status">GitHub session expired for @${escapeHTML(login)}.</span>
-          <a class="btn btn-soft btn-sm" href="settings.html#github">${icon("refresh", 13)} Reconnect GitHub</a>
+          <a class="btn btn-soft btn-sm" href="github.html">${icon("refresh", 13)} Reconnect GitHub</a>
         </div>`;
       return;
     }
@@ -1010,7 +1010,7 @@ function initPractice() {
       host.innerHTML = `
         <div class="completion-gh-row">
           <span class="completion-gh-status">Save solutions and build your animated profile heatmap on GitHub.</span>
-          <a class="btn btn-soft btn-sm" href="settings.html#github">${icon("github", 13)} Push to GitHub</a>
+          <a class="btn btn-soft btn-sm" href="github.html">${icon("github", 13)} Push to GitHub</a>
         </div>`;
       return;
     }
@@ -1032,7 +1032,7 @@ function initPractice() {
         host.innerHTML = `
           <div class="completion-gh-row">
             <span class="completion-gh-status">GitHub session expired.</span>
-            <a class="btn btn-soft btn-sm" href="settings.html#github">${icon("refresh", 13)} Reconnect GitHub</a>
+            <a class="btn btn-soft btn-sm" href="github.html">${icon("refresh", 13)} Reconnect GitHub</a>
           </div>`;
         return;
       }
@@ -1074,6 +1074,14 @@ function initPractice() {
         owner: login,
         isPrivate: Boolean(currentProfile.github?.privateRepos),
       });
+      if (res?.lastUpdate) {
+        await saveProfile({
+          github: {
+            ...(getProfile()?.github || {}),
+            lastUpdate: res.lastUpdate,
+          },
+        }).catch(() => {});
+      }
       applyResult(res);
     });
 
@@ -1095,13 +1103,19 @@ function initPractice() {
       })
         .then(async (autoRes) => {
           applyResult(autoRes.fileResult);
-          if (autoRes.profileResult?.ok) {
+          const nextUpdate = autoRes.lastUpdate || autoRes.fileResult?.lastUpdate || autoRes.profileResult?.lastUpdate;
+          if (autoRes.profileResult?.ok || nextUpdate) {
             await saveProfile({
               github: {
                 ...(getProfile()?.github || {}),
-                lastSyncedAt: autoRes.profileResult.lastSyncedAt,
-                pagesUrl: autoRes.profileResult.pagesUrl,
-                pagesStatus: autoRes.profileResult.pagesStatus,
+                ...(autoRes.profileResult?.ok
+                  ? {
+                      lastSyncedAt: autoRes.profileResult.lastSyncedAt,
+                      pagesUrl: autoRes.profileResult.pagesUrl,
+                      pagesStatus: autoRes.profileResult.pagesStatus,
+                    }
+                  : {}),
+                ...(nextUpdate ? { lastUpdate: nextUpdate } : {}),
               },
             }).catch(() => {});
           }

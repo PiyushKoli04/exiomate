@@ -69,7 +69,7 @@ The config is intentionally public: access control lives in Firestore rules, not
    - **Authorization callback URL**: paste the Firebase callback URL from step 1.
 3. Copy the GitHub **Client ID** and **Client secret** into the Firebase GitHub provider form and save.
 4. No GitHub secret is stored in client code: EXIOMATE reads `GithubAuthProvider.credentialFromResult(result)` once at link/sign-in and keeps the token in `localStorage` (`algoverse:github`) only — never in Firestore or URLs.
-5. **Personal Access Token fallback (works in Demo Mode too)**: users can paste a fine-grained PAT (`Contents: Read and write` on their target repo, plus `Workflows` and `Pages: Read and write` if enabling automatic GitHub Pages) in Settings or Onboarding step 4.
+5. **Personal Access Token fallback (works in Demo Mode too)**: users can paste a fine-grained PAT (`Contents: Read and write` on their target repo, plus `Workflows` and `Pages: Read and write` if enabling automatic GitHub Pages) on the **GitHub** page (`github.html`) or Onboarding step 4.
 
 ### GitHub Profile README & Static Pages Repo Flow
 
@@ -166,6 +166,7 @@ exiomate/
   practice.html               problem workspace, tests, visualizer, Companion
   progress.html               heatmap history, mastery, badges
   profile.html                public / owner profile
+  github.html                 dedicated GitHub connect, auto-push & animated README page
   settings.html               profile, theme, privacy, account, data
   robots.txt                  crawler rules and sitemap pointer
   sitemap.xml                 auto-generated XML sitemap
