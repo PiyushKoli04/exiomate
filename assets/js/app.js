@@ -1,7 +1,5 @@
-import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js?v=20261211d";
-import { getProfile, getSolved, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js?v=20261211d";
-import { hasGitHubAuth, readGitHubQueue } from "../../github/api.js?v=20261211d";
-import { flushGitHubRetryQueue } from "../../github/sync.js?v=20261211d";
+import { getCachedUser, getCurrentUser, isDemo, signOut, verifyAuthStatus, waitForAuth } from "../../firebase/auth.js?v=20261213a";
+import { getProfile, hasFinishedOnboarding, hasLocalStore, hasPendingSync, hydrateUserLocal, loadUserData, saveProfile, streakInfo, warmupCloud } from "../../firebase/firestore.js?v=20261213a";
 import { getPublicTracks } from "../../data/catalog.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId, syncActiveTrackFromProfile } from "./track-context.js";
 import { avatarMarkup, escapeHTML, icon, initTheme, toast, wireAvatarFallbacks } from "./utils.js";
@@ -23,14 +21,6 @@ const TABBAR_ITEMS = [
 ];
 
 let appGlobalListenersBound = false;
-let githubRetryScheduled = false;
-
-function scheduleGitHubQueueFlush(profile) {
-  if (githubRetryScheduled || !profile?.uid || !hasGitHubAuth()) return;
-  if (!readGitHubQueue({ uid: profile.uid }).length) return;
-  githubRetryScheduled = true;
-  void flushGitHubRetryQueue({ uid: profile.uid, profile, solved: getSolved() }).catch(() => {});
-}
 
 function nextTarget() {
   const file = window.location.pathname.split("/").pop() || "dashboard.html";
@@ -167,7 +157,6 @@ function buildHeader(active) {
               </div>
             </div>
             <a href="profile.html" class="menu-link">${icon("user", 17)}Profile</a>
-            <a href="github.html" class="menu-link">${icon("github", 17)}GitHub</a>
             <a href="settings.html" class="menu-link">${icon("settings", 17)}Settings</a>
             <a href="progress.html" class="menu-link">${icon("progress", 17)}Progress${hasPendingSync() ? '<i class="sync-dot" title="Sync pending"></i>' : ""}</a>
             <button class="menu-link danger" data-signout type="button">${icon("logout", 17)}Sign out</button>
@@ -191,7 +180,6 @@ function buildHeader(active) {
       <div class="mobile-nav-grid">
         ${links}
         <a class="nav-link${active === "profile" ? " is-active" : ""}" href="profile.html">${icon("user", 17)}<span>Profile</span></a>
-        <a class="nav-link${active === "github" ? " is-active" : ""}" href="github.html">${icon("github", 17)}<span>GitHub</span></a>
         <a class="nav-link${active === "settings" ? " is-active" : ""}" href="settings.html">${icon("settings", 17)}<span>Settings</span></a>
       </div>
       <div class="mobile-nav-foot">
@@ -436,7 +424,6 @@ export async function initAppPage({ active = "dashboard", auth = true, skipOnboa
         if (mountHeader) mountAppHeader(active);
         document.body.classList.add("is-ready");
         clearBootMask();
-        scheduleGitHubQueueFlush(profile);
 
         if (!isDemo()) {
           void (async () => {
@@ -505,7 +492,6 @@ export async function initAppPage({ active = "dashboard", auth = true, skipOnboa
       if (mountHeader) mountAppHeader(active);
       document.body.classList.add("is-ready");
       clearBootMask();
-      scheduleGitHubQueueFlush(profile);
       return { user, profile: getProfile(), demo: isDemo(), cached: false };
     }
 

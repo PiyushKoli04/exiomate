@@ -71,7 +71,6 @@ const ICONS = {
   lock2: '<path d="M6 10V7a6 6 0 0 1 12 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/>',
   sparkles: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/>',
   "panel-right": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
-  github: '<path d="M15 22v-3.6a3.2 3.2 0 0 0-.9-2.5c3-.3 6.1-1.5 6.1-6.7a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.1-.3-3.7 1.4a12.8 12.8 0 0 0-6.8 0C5.6 1.7 4.5 2 4.5 2a4.8 4.8 0 0 0-.1 3.6 5.2 5.2 0 0 0-1.4 3.6c0 5.2 3.1 6.4 6.1 6.7a3.2 3.2 0 0 0-.9 2.5V22"/><path d="M9 19c-3 .9-3-1.5-4.2-2"/>',
 };
 
 export function icon(name, size = 20, className = "") {
@@ -402,6 +401,72 @@ export function downloadJSON(filename, data) {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+const PUBLIC_NOTICE_PREFIX = "algoverse:public-notice-seen:";
+
+export function profileShareUrl(profile = {}, siteOrigin = "") {
+  const origin = String(siteOrigin || (typeof window !== "undefined" ? window.location.origin : "") || "https://exiomate.syntaxsyndicate.co.in").replace(/\/+$/, "");
+  const username = String(profile?.username || "").trim();
+  if (username) return `${origin}/profile.html?user=${encodeURIComponent(username)}`;
+  if (profile?.uid) return `${origin}/profile.html?u=${encodeURIComponent(profile.uid)}`;
+  return `${origin}/profile.html`;
+}
+
+export function mountPublicDefaultNotice(container, { profile = null, saveProfile = null, onChange = null } = {}) {
+  if (!container) return;
+  let seen = false;
+  try {
+    seen = !profile?.uid || localStorage.getItem(`${PUBLIC_NOTICE_PREFIX}${profile.uid}`) === "1";
+  } catch {
+    seen = false;
+  }
+  if (!profile?.uid || !profile.public || seen) {
+    container.innerHTML = "";
+    container.hidden = true;
+    return;
+  }
+  const markSeen = () => {
+    try {
+      localStorage.setItem(`${PUBLIC_NOTICE_PREFIX}${profile.uid}`, "1");
+    } catch {
+      /* ignore */
+    }
+  };
+  container.hidden = false;
+  container.innerHTML = `
+    <div class="public-default-notice" role="region" aria-label="Public profile notice">
+      <div class="public-default-notice-copy">
+        <span class="public-default-notice-icon">${icon("globe", 16)}</span>
+        <div>
+          <strong>Your EXIOMATE profile is public by default, including to search engines.</strong>
+          <span>Make it private anytime in Settings or with the switch right here.</span>
+        </div>
+      </div>
+      <div class="public-default-notice-actions">
+        <button class="btn btn-soft btn-sm" type="button" data-notice-private>Make private</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-notice-dismiss>Got it</button>
+      </div>
+    </div>`;
+
+  container.querySelector("[data-notice-private]")?.addEventListener("click", async () => {
+    try {
+      const updated = typeof saveProfile === "function" ? await saveProfile({ public: false }) : { ...profile, public: false };
+      markSeen();
+      container.hidden = true;
+      container.innerHTML = "";
+      toast("Your profile is now private.", "success");
+      if (typeof onChange === "function") onChange(updated);
+    } catch (err) {
+      toast(err?.message || "Could not update privacy.", "error");
+    }
+  });
+
+  container.querySelector("[data-notice-dismiss]")?.addEventListener("click", () => {
+    markSeen();
+    container.hidden = true;
+    container.innerHTML = "";
+  });
 }
 
 export const TOPIC_ICON_MAP = {

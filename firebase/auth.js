@@ -1,4 +1,4 @@
-﻿import { FIREBASE_VERSION, firebaseConfig, isDemoMode } from "./firebase-config.js?v=20261211d";
+import { FIREBASE_VERSION, firebaseConfig, isDemoMode } from "./firebase-config.js?v=20261213a";
 
 const SESSION_KEY = "algoverse:demo-session";
 const ACCOUNTS_KEY = "algoverse:demo-accounts";
@@ -397,56 +397,6 @@ export async function completeGoogleRedirect() {
   } catch (error) {
     const code = error?.code || "";
     if (code === "auth/no-auth-event" || code === "auth/null-user") return null;
-    throw friendlyAuthError(error);
-  }
-}
-
-export async function linkOrSignInGitHub({ allowPrivateRepos = false, includeWorkflowScope = true } = {}) {
-  if (isDemoMode()) {
-    throw new Error("GitHub OAuth popup is unavailable in local demo mode. Use a fine-grained Personal Access Token below.");
-  }
-  try {
-    const { auth, api } = await loadFirebase();
-    const provider = new api.GithubAuthProvider();
-    provider.addScope("public_repo");
-    if (allowPrivateRepos) provider.addScope("repo");
-    if (includeWorkflowScope) provider.addScope("workflow");
-    provider.setCustomParameters({ allow_signup: "true" });
-
-    let result;
-    if (auth.currentUser) {
-      try {
-        result = await api.linkWithPopup(auth.currentUser, provider);
-      } catch (linkErr) {
-        if (linkErr?.code === "auth/provider-already-linked") {
-          result = await api.reauthenticateWithPopup(auth.currentUser, provider);
-        } else {
-          throw linkErr;
-        }
-      }
-    } else {
-      result = await api.signInWithPopup(auth, provider);
-    }
-
-    const credential = api.GithubAuthProvider.credentialFromResult(result);
-    const accessToken = credential?.accessToken || "";
-    const additional = typeof api.getAdditionalUserInfo === "function" ? api.getAdditionalUserInfo(result) : null;
-    const loginHint = additional?.username || additional?.profile?.login || "";
-    const avatarHint = additional?.profile?.avatar_url || result?.user?.photoURL || "";
-    const mapped = mapUser(result?.user);
-    if (mapped) saveAuthCache(mapped);
-    return {
-      user: mapped,
-      accessToken,
-      loginHint,
-      avatarHint,
-    };
-  } catch (error) {
-    if (error?.code === "auth/credential-already-in-use") {
-      throw new Error(
-        "That GitHub account is already linked to a different EXIOMATE user. Sign in with that account or connect via Personal Access Token."
-      );
-    }
     throw friendlyAuthError(error);
   }
 }

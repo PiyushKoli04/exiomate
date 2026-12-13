@@ -1,5 +1,5 @@
-import { initAppPage, refreshAppHeader } from "../app.js?v=20261211d";
-import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js?v=20261211d";
+import { initAppPage, refreshAppHeader } from "../app.js?v=20261213a";
+import { sendPasswordReset, signOut, updateDisplayName } from "../../../firebase/auth.js?v=20261213a";
 import {
   changeUsername,
   exportData,
@@ -7,9 +7,7 @@ import {
   resetProgress,
   saveProfile,
   syncNow,
-} from "../../../firebase/firestore.js?v=20261211d";
-import { mountPublicDefaultNotice } from "../github-ui.js?v=20261211d";
-import { publicProfileLink } from "../../../github/profile-readme.js?v=20261211d";
+} from "../../../firebase/firestore.js?v=20261213a";
 import {
   $,
   $$,
@@ -19,6 +17,8 @@ import {
   downloadJSON,
   icon,
   initials,
+  mountPublicDefaultNotice,
+  profileShareUrl as buildProfileShareUrl,
   toast,
   wireAvatarFallbacks,
 } from "../utils.js";
@@ -55,6 +55,7 @@ function initSettings({ user, profile: bootProfile, demo }) {
   const renderNotice = () =>
     mountPublicDefaultNotice($("#settings-public-notice"), {
       profile,
+      saveProfile,
       onChange: (updated) => {
         profile = updated;
         paintPrivacy();
@@ -244,7 +245,7 @@ function initSettings({ user, profile: bootProfile, demo }) {
   }
 
   function profileShareUrl() {
-    return publicProfileLink(profile, { siteOrigin: window.location.origin });
+    return buildProfileShareUrl(profile, window.location.origin);
   }
 
   function readIdleThreshold() {

@@ -1,6 +1,6 @@
-﻿import { initAppPage } from "../app.js?v=20261211d";
+import { initAppPage } from "../app.js?v=20261213a";
 import { getPublicTracks, getTrack } from "../../../data/catalog.js";
-import { getProfile, getSolvedIds, saveProfile } from "../../../firebase/firestore.js?v=20261211d";
+import { getProfile, getSolvedIds, saveProfile } from "../../../firebase/firestore.js?v=20261213a";
 import { trackLessonStates } from "../lesson-state.js";
 import { activeTrack, selectedTrackId, setSelectedTrackId } from "../track-context.js";
 import { $, escapeHTML, icon, toast } from "../utils.js";
@@ -84,7 +84,7 @@ function trackCard(track, { profile, lessonProgress, solvedIds }) {
         <button class="btn ${isActive ? "btn-primary" : "btn-soft"}" type="button" data-switch-track="${escapeHTML(track.id)}" data-track-title="${escapeHTML(track.title)}" ${available ? "" : "disabled"}>
           ${escapeHTML(actionLabel)} ${icon(available ? "arrow-right" : "clock", 14)}
         </button>
-        ${available ? `<a class="btn-link" href="roadmap.html">View roadmap</a>` : `<span class="track-card-soon">${icon("clock", 12)} Runtime steps are tracked in the build plan</span>`}
+        ${available ? `<div class="track-card-links"><a class="btn-link" href="roadmap.html">View roadmap</a><a class="btn-link" href="problems.html?track=${escapeHTML(track.id)}">Problem page</a></div>` : `<span class="track-card-soon">${icon("clock", 12)} Runtime steps are tracked in the build plan</span>`}
       </footer>
     </article>`;
 }

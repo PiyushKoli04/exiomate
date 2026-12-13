@@ -1,13 +1,11 @@
-import { initAppPage, refreshAppHeader } from "../app.js?v=20261211d";
-import { getProblem, getProblemNeighbours, getTopic } from "../../../data/catalog.js";
+import { initAppPage, refreshAppHeader } from "../app.js?v=20261213a";
+import { getArenaNeighbours, getArenaProblems, getProblem, getProblemNeighbours, getTopic, getTrack } from "../../../data/catalog.js";
+import { computeGlobalSolvedSummary, computeProblemStats, problemArenaHref, renderArenaBrowser } from "../arena-ui.js?v=20261213a";
 import { getApproach } from "../../../data/approaches.js";
 import { lessonWatch } from "../../../data/lessons.js";
 import { mountApproachPlayer } from "../approach-player.js";
 import { createWatchPlayer } from "../watch-player.js";
-import { getProfile, getSolved, isSolved, recordAttempt, recordHintUsage, recordSolve, saveProfile, streakInfo } from "../../../firebase/firestore.js?v=20261211d";
-import { can as canFeature } from "../../../firebase/premium.js?v=20261211d";
-import { readGitHubAuth } from "../../../github/api.js?v=20261211d";
-import { handleAutoPushAfterSolve, pushSolvedProblem } from "../../../github/sync.js?v=20261211d";
+import { getAttempts, getProfile, getSolved, isSolved, recordAttempt, recordHintUsage, recordSolve, saveProfile, streakInfo } from "../../../firebase/firestore.js?v=20261213a";
 import { deepEqual, executePython, unorderedEqual } from "../../../core/interpreter.js";
 import { ExecutionSession } from "../../../core/execution-manager.js";
 import { ENGINE_INFO, resolveEngineName } from "../../../engines/index.js";
@@ -24,7 +22,7 @@ import {
   nextTopic,
   premiumHref,
   saveLessonCurrent,
-} from "../lesson-flow.js?v=20261211d";
+} from "../lesson-flow.js?v=20261213a";
 import { modeBadge } from "../lesson-ui.js";
 import { activeTrack } from "../track-context.js";
 import {
@@ -42,15 +40,38 @@ import {
   toast,
 } from "../utils.js";
 
-const ACTIVE_TRACK = activeTrack();
-const { problems: PROBLEMS } = ACTIVE_TRACK;
+const requestedProblemId = getParam("problem");
+const resolvedProblem = requestedProblemId ? getProblem(requestedProblemId) : null;
 
-const boot = await initAppPage({ active: "practice", mountHeader: false });
-if (boot) {
-  document.querySelectorAll("[data-icon]").forEach((host) => {
-    host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 14));
-  });
-  initPractice();
+if (requestedProblemId && !resolvedProblem) {
+  window.location.replace("practice.html");
+} else if (!requestedProblemId) {
+  document.body.classList.remove("lesson-view", "practice-view", "lesson-focus");
+  document.body.classList.add("practice-hub-mode");
+  const mainEl = document.getElementById("practice-main");
+  if (mainEl) mainEl.classList.remove("lesson-page", "practice-page");
+  const solverRoot = document.getElementById("practice-solver-root");
+  if (solverRoot) solverRoot.hidden = true;
+  const hubMount = document.getElementById("practice-hub-mount");
+  if (hubMount) hubMount.hidden = false;
+
+  const boot = await initAppPage({ active: "practice", mountHeader: true });
+  if (boot && hubMount) {
+    const requestedTrack = getParam("track");
+    const browser = renderArenaBrowser(hubMount, {
+      mode: "hub",
+      trackId: requestedTrack && getTrack(requestedTrack) ? requestedTrack : "all",
+    });
+    window.addEventListener("algoverse:synced", () => browser?.refresh());
+  }
+} else {
+  const boot = await initAppPage({ active: "practice", mountHeader: false });
+  if (boot) {
+    document.querySelectorAll("[data-icon]").forEach((host) => {
+      host.innerHTML = icon(host.dataset.icon || "spark", Number(host.dataset.size || 14));
+    });
+    initPractice(resolvedProblem);
+  }
 }
 
 function asArray(value) {
@@ -87,7 +108,10 @@ function readIdleThreshold() {
 }
 
 function formatInlineCode(text) {
-  return escapeHTML(String(text || "")).replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+  return escapeHTML(String(text || "")).replace(
+    /`([^`]+)`|\*\*([^*]+)\*\*/g,
+    (_, code, bold) => (code !== undefined ? `<code class="inline-code">${code}</code>` : `<strong>${bold}</strong>`)
+  );
 }
 
 function renderExampleValueHtml(raw) {
@@ -131,35 +155,53 @@ function practiceHref(problem, topic = null, step = null) {
   return `practice.html?${query.toString()}`;
 }
 
-function initPractice() {
-  const requested = getParam("problem");
-  const fallback = PROBLEMS.find((problem) => !isSolved(problem.id)) || PROBLEMS[0];
-  const problem = getProblem(requested) || fallback;
+function initPractice(problem) {
   if (!problem) return;
-  const topic = getTopic(problem.topicId) || getTopic(getParam("topic"));
-  if (!topic) return;
+  const PROBLEM_TRACK = getTrack(problem.track) || activeTrack();
+  const explicitStage = ["think", "read", "code"].includes(getParam("stage")) ? getParam("stage") : "";
+  const isArenaSession = Boolean(problem.isArena || getParam("mode") === "arena");
+  const fromParam = getParam("from") || (isArenaSession ? "practice" : "");
+  const backToListHref = () => (fromParam === "problems" ? `problems.html?track=${encodeURIComponent(PROBLEM_TRACK.id)}` : "practice.html");
+
+  const realTopic = getTopic(problem.topicId) || getTopic(getParam("topic"));
+  if (!isArenaSession && !realTopic) return;
+  const topic = realTopic || {
+    id: problem.topicId || `${PROBLEM_TRACK.id}-arena`,
+    title: problem.category || problem.topicTitle || "Practice",
+    level: problem.number ? `#${problem.number}` : 1,
+    track: PROBLEM_TRACK.id,
+    tagline: PROBLEM_TRACK.tagline || problem.title,
+    summary: asArray(problem.prompt || "")[0] || problem.title,
+    keyPoints: [problem.title, problem.category || PROBLEM_TRACK.title],
+    explanation: [],
+    lessonSteps: [],
+    engine: problem.visual?.engine || "flow",
+  };
+
   let lessonState = getLessonState(topic);
-  if (isTopicLocked(ACTIVE_TRACK, topic, { state: lessonState })) {
-    window.location.replace(premiumHref(topic));
+  if (!isArenaSession && realTopic && isTopicLocked(PROBLEM_TRACK, realTopic, { state: lessonState })) {
+    window.location.replace(premiumHref(realTopic));
     return;
   }
   const requestedStep = getParam("step");
-  let lessonStep = requestedStep
+  let lessonStep = !isArenaSession && requestedStep
     ? lessonState.steps.find((step) => step.id === requestedStep && step.mode === "practice")
     : null;
-  lessonStep = lessonStep || lessonState.steps.find((step) => step.mode === "practice" && step.problemId === problem.id) || null;
+  lessonStep = lessonStep || (!isArenaSession ? lessonState.steps.find((step) => step.mode === "practice" && step.problemId === problem.id) || null : null);
   if (lessonStep) {
     saveLessonCurrent(topic.id, lessonStep.id).catch((error) => console.warn("EXIOMATE: could not save practice position.", error));
   }
   renderSolveProgress(lessonState);
-  if (requested !== problem.id) {
+  if (!isArenaSession && getParam("problem") !== problem.id) {
     history.replaceState({}, "", practiceHref(problem, topic, lessonStep));
   }
 
   document.title = `${problem.title} — Practice · EXIOMATE`;
   document.querySelector('meta[name="description"]')?.setAttribute("content", `Solve ${problem.title} in EXIOMATE with live tests, a visual trace, and layered hints.`);
 
-  const neighbours = getProblemNeighbours(problem.topicId, problem.id);
+  const neighbours = isArenaSession
+    ? getArenaNeighbours(PROBLEM_TRACK.id, problem.id, { includeSyllabus: !problem.isArena })
+    : getProblemNeighbours(problem.topicId, problem.id);
   const engineName = resolveEngineName(inferProblemEngine(problem, topic));
   const engineInfo = ENGINE_INFO[engineName] || ENGINE_INFO.array;
   const followUp = problem.followUp || null;
@@ -274,7 +316,8 @@ function initPractice() {
   let nextTarget = null;
   let openApproachModal = () => {};
   let openTopicModal = () => {};
-  let currentSolveStage = ["read", "code"].includes(getParam("stage")) ? getParam("stage") : "think";
+  let currentSolveStage = explicitStage || (isArenaSession ? "code" : "think");
+  let activeArenaTab = "description";
 
   let mobilePane = "problem";
 
@@ -303,6 +346,15 @@ function initPractice() {
     const approach = getApproach(problem.id, problem);
 
     if (!thinkStage || !readStage || !codeStage) return;
+
+    const flowBar = $("#solve-flow-bar");
+    if (flowBar) {
+      flowBar.hidden = Boolean(isArenaSession && !explicitStage);
+    }
+    const topicToggleBtn = $("#topic-toggle");
+    if (topicToggleBtn) {
+      topicToggleBtn.hidden = Boolean(isArenaSession && !realTopic);
+    }
 
     function renderReadStage() {
       if (!readHost) return;
@@ -469,10 +521,28 @@ function initPractice() {
     const totalTests = item.tests?.length || 0;
     const bread = $("#practice-breadcrumbs");
     if (bread) {
-      bread.innerHTML = `
-      <a href="roadmap.html">${escapeHTML(ACTIVE_TRACK.title)}</a>
-      ${icon("chevron-right", 11)}
-      <a href="${topicStepHref("watch")}" title="Open topic Watch lesson">${escapeHTML(topic.title)}</a>`;
+      bread.innerHTML = isArenaSession
+        ? `
+          <a href="practice.html">Practice Arena</a>
+          ${icon("chevron-right", 11)}
+          <a href="problems.html?track=${encodeURIComponent(PROBLEM_TRACK.id)}">${escapeHTML(PROBLEM_TRACK.title)}</a>
+          ${icon("chevron-right", 11)}
+          <span>${escapeHTML(problem.category || topic.title)}</span>`
+        : `
+          <a href="roadmap.html">${escapeHTML(PROBLEM_TRACK.title)}</a>
+          ${icon("chevron-right", 11)}
+          <a href="${topicStepHref("watch")}" title="Open topic Watch lesson">${escapeHTML(topic.title)}</a>`;
+    }
+
+    if (isArenaSession) {
+      const brandLink = document.querySelector(".focus-bar .focus-brand");
+      if (brandLink) brandLink.href = backToListHref();
+      const exitLink = document.querySelector(".focus-bar .focus-exit");
+      if (exitLink) {
+        exitLink.href = backToListHref();
+        const label = exitLink.querySelector(".focus-exit-label");
+        if (label) label.textContent = "Problems";
+      }
     }
 
     const modeSlot = $("#practice-mode-badge");
@@ -481,7 +551,7 @@ function initPractice() {
     if (stepBadge) stepBadge.innerHTML = modeBadge("practice", lessonStep?.label || "Practice", { compact: true });
     const stepLabel = $("#practice-step-label");
     if (stepLabel) stepLabel.textContent = lessonStep ? `${lessonStep.label} of ${lessonStep.modeTotal} · ${topic.title}` : topic.title;
-    $("#problem-title").textContent = item.title;
+    $("#problem-title").textContent = isArenaSession && problem.number ? `${problem.number}. ${item.title}` : item.title;
     const difficulty = String(item.difficulty || "easy").toLowerCase();
     const difficultyBadge = $("#problem-difficulty");
     difficultyBadge.className = `badge-difficulty ${difficultyClass(difficulty)}`;
@@ -492,7 +562,7 @@ function initPractice() {
     const metaHost = $("#practice-meta");
     if (metaHost) {
       metaHost.innerHTML = [
-        `<span class="solve-meta-item">Level ${topic.level || "-"}</span>`,
+        `<span class="solve-meta-item">${isArenaSession ? escapeHTML(problem.category || topic.title) : `Level ${topic.level || "-"}`}</span>`,
         `<span class="solve-meta-item">${totalTests} test${totalTests === 1 ? "" : "s"}</span>`,
         `<span class="solve-meta-item">${problem.estimatedMinutes || 12} min</span>`,
       ].join('<span class="solve-meta-dot" aria-hidden="true">·</span>');
@@ -501,20 +571,75 @@ function initPractice() {
     const stepFor = (problemId) => topic.lessonSteps?.find((step) => step.mode === "practice" && step.problemId === problemId) || null;
     const previous = neighbours.previous;
     const next = neighbours.next;
-    const prevHref = previous ? practiceHref(previous, topic, stepFor(previous.id)) : `topic.html?topic=${encodeURIComponent(topic.id)}`;
-    const nextHref = next ? practiceHref(next, topic, stepFor(next.id)) : `topic.html?topic=${encodeURIComponent(topic.id)}`;
+    const prevHref = isArenaSession
+      ? (previous ? problemArenaHref(previous, { fromPage: fromParam || "practice" }) : backToListHref())
+      : (previous ? practiceHref(previous, topic, stepFor(previous.id)) : `topic.html?topic=${encodeURIComponent(topic.id)}`);
+    const nextHref = isArenaSession
+      ? (next ? problemArenaHref(next, { fromPage: fromParam || "practice" }) : backToListHref())
+      : (next ? practiceHref(next, topic, stepFor(next.id)) : `topic.html?topic=${encodeURIComponent(topic.id)}`);
     $("#problem-prev-link").href = prevHref;
     $("#problem-prev-link").toggleAttribute("disabled", !previous);
     $("#problem-prev-link").style.opacity = previous ? "" : "0.4";
     $("#problem-next-link").href = nextHref;
-    $("#problem-position").textContent = `${Math.max(1, neighbours.index + 1)} / ${neighbours.total}`;
+    $("#problem-position").textContent = `${Math.max(1, neighbours.index + 1)} / ${Math.max(1, neighbours.total)}`;
     $("#result-runtime").textContent = "Not run yet";
     $("#practice-engine").textContent = engineInfo.label;
     $("#hint-count").textContent = String(hintEngine?.hints?.length || item.hints?.length || 4);
     const barTitle = $("#lesson-bar-title");
     if (barTitle) barTitle.textContent = item.title;
     const barCap = $("#lesson-bar-caption");
-    if (barCap) barCap.textContent = `${lessonStep?.label || "Practice"} · ${topic.title}`;
+    if (barCap) barCap.textContent = `${lessonStep?.label || problem.category || "Practice"} · ${PROBLEM_TRACK.title}`;
+  }
+
+  function renderArenaSubmissionPane(item) {
+    const attempt = getAttempts()?.[problem.id] || null;
+    const solved = Boolean(attempt && attempt.status !== "attempted");
+    const runtimeLabel = Number(attempt?.bestRuntimeMs) > 0 ? `${attempt.bestRuntimeMs} ms` : "—";
+    const statusText = solved ? "Accepted" : attempt?.status === "attempted" ? "Attempted" : "Not submitted yet";
+    const timeText = attempt?.solvedAt || attempt?.lastAttemptAt;
+    const formattedDate = timeText ? new Date(timeText).toLocaleString() : "—";
+
+    return `<div class="arena-submission-card">
+      <div class="arena-submission-head ${solved ? "is-pass" : ""}">
+        ${icon(solved ? "check-circle" : "clock", 18)}
+        <div>
+          <strong>${statusText}</strong>
+          <span>${escapeHTML(item.title)}</span>
+        </div>
+      </div>
+      <div class="arena-submission-grid">
+        <div><span>Attempts</span><b>${Number(attempt?.attempts) || 0}</b></div>
+        <div><span>Best runtime</span><b>${runtimeLabel}</b></div>
+        <div><span>Hints revealed</span><b>${hintEngine?.used || Number(attempt?.hintsUsed) || 0} / ${(hintEngine?.hints || item.hints || []).length}</b></div>
+        <div><span>Last activity</span><b>${escapeHTML(formattedDate)}</b></div>
+      </div>
+      ${lastResult ? `<div class="arena-submission-last">Latest test run output captured below the editor.</div>` : `<div class="arena-submission-last">Click <strong>Run &amp; check</strong> to record a graded submission.</div>`}
+    </div>`;
+  }
+
+  function renderArenaHintsPane(item) {
+    const list = hintEngine?.hints || item.hints || [];
+    const used = hintEngine?.used || 0;
+    return `<div class="arena-hints-pane">
+      <div class="arena-hints-head">
+        <span>Progressive Hints (${used}/${list.length})</span>
+        ${hintEngine?.hasMore ? `<button class="btn btn-primary btn-sm" type="button" id="arena-inline-reveal">${icon("lightbulb", 13)} Reveal hint ${used + 1}</button>` : `<span class="arena-hints-done">All revealed</span>`}
+      </div>
+      <div class="arena-hints-stack">
+        ${list.map((h, idx) => {
+          const unlocked = idx < used;
+          return `<article class="arena-hint-card${unlocked ? " is-open" : " is-locked"}">
+            <div class="arena-hint-top">
+              <strong>Hint ${h.level || idx + 1} · ${escapeHTML(hintKindLabel(h.kind || "nudge"))}</strong>
+              <span>${unlocked ? icon("check-circle", 13) : icon("lock", 13)}</span>
+            </div>
+            ${unlocked
+              ? `<p>${escapeHTML(h.body || "")}</p>${h.code ? `<pre class="companion-hint-code">${escapeHTML(h.code)}</pre>` : ""}`
+              : `<button type="button" class="btn btn-ghost btn-sm" data-inline-hint-level="${h.level || idx + 1}">Unlock hint ${h.level || idx + 1}</button>`}
+          </article>`;
+        }).join("")}
+      </div>
+    </div>`;
   }
 
   function renderDescription() {
@@ -522,7 +647,48 @@ function initPractice() {
     const prompt = asArray(item.prompt || "").filter(Boolean);
     const examples = item.examples || [];
     const constraints = item.constraints || item.rules || [];
-    const hasApproach = Boolean(getApproach(problem.id, problem));
+    const hasApproach = !isArenaSession && Boolean(getApproach(problem.id, problem));
+    const hintsTotal = (hintEngine?.hints || item.hints || []).length;
+    const arenaTabsHtml = isArenaSession
+      ? `<div class="arena-pane-tabs" role="tablist" aria-label="Problem panel sections">
+          <button type="button" class="arena-pane-tab${activeArenaTab === "description" ? " is-active" : ""}" data-arena-tab="description">Description</button>
+          <button type="button" class="arena-pane-tab${activeArenaTab === "hints" ? " is-active" : ""}" data-arena-tab="hints">Hints (${hintsTotal})</button>
+          <button type="button" class="arena-pane-tab${activeArenaTab === "submission" ? " is-active" : ""}" data-arena-tab="submission">Submission</button>
+        </div>`
+      : "";
+
+    if (isArenaSession && activeArenaTab === "hints") {
+      $("#problem-description").innerHTML = `${arenaTabsHtml}${renderArenaHintsPane(item)}`;
+      $$("[data-arena-tab]", $("#problem-description")).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeArenaTab = btn.dataset.arenaTab || "description";
+          renderDescription();
+        });
+      });
+      $("#arena-inline-reveal")?.addEventListener("click", () => {
+        revealNextHint();
+        renderDescription();
+      });
+      $$("[data-inline-hint-level]", $("#problem-description")).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          revealHintLevel(Number(btn.dataset.inlineHintLevel));
+          renderDescription();
+        });
+      });
+      return;
+    }
+
+    if (isArenaSession && activeArenaTab === "submission") {
+      $("#problem-description").innerHTML = `${arenaTabsHtml}${renderArenaSubmissionPane(item)}`;
+      $$("[data-arena-tab]", $("#problem-description")).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeArenaTab = btn.dataset.arenaTab || "description";
+          renderDescription();
+        });
+      });
+      return;
+    }
+
     const roundTabsHtml = followUp
       ? `<div class="practice-round-bar" role="tablist" aria-label="Practice step mode">
           <button class="practice-round-btn${roundMode === "worked" ? " is-active" : ""}${isSolved(problem.id) ? " is-done" : ""}" type="button" data-round-pick="worked">
@@ -535,6 +701,7 @@ function initPractice() {
         ${roundMode === "similar" ? `<div class="practice-round-note">${escapeHTML(item.twistNote || "Same logic you just solved — check the small twist carefully!")}</div>` : ""}`
       : "";
     $("#problem-description").innerHTML = `
+      ${arenaTabsHtml}
       ${roundTabsHtml}
       ${
         hasApproach
@@ -542,15 +709,15 @@ function initPractice() {
               <button class="approach-inline-btn" type="button" id="open-approach">
                 ${icon("play", 12)} See worked animation &amp; code
               </button>
+              ${realTopic ? `<button class="topic-inline-btn" type="button" id="open-topic-review">
+                ${icon("book", 12)} Review ${escapeHTML(topic.title)}
+              </button>` : ""}
+            </div>`
+          : (realTopic ? `<div class="solve-help-actions">
               <button class="topic-inline-btn" type="button" id="open-topic-review">
                 ${icon("book", 12)} Review ${escapeHTML(topic.title)}
               </button>
-            </div>`
-          : `<div class="solve-help-actions">
-              <button class="topic-inline-btn" type="button" id="open-topic-review">
-                ${icon("book", 12)} Review ${escapeHTML(topic.title)}
-              </button>
-            </div>`
+            </div>` : "")
       }
       <div class="problem-statement">
         ${prompt.map((paragraph) => `<p>${formatInlineCode(paragraph)}</p>`).join("")}
@@ -588,6 +755,12 @@ function initPractice() {
         </div>
       </div>`;
 
+    $$("[data-arena-tab]", $("#problem-description")).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeArenaTab = btn.dataset.arenaTab || "description";
+        renderDescription();
+      });
+    });
     $$("[data-round-pick]", $("#problem-description")).forEach((btn) => {
       btn.addEventListener("click", () => switchRoundMode(btn.dataset.roundPick));
     });
@@ -639,7 +812,17 @@ function initPractice() {
 
   function renderSolveProgress(state) {
     const host = document.querySelector(".solve-progress");
-    if (!host || !state) return;
+    if (!host) return;
+    if (isArenaSession) {
+      const trackArenaStats = computeProblemStats(getArenaProblems(PROBLEM_TRACK.id), getAttempts());
+      const globalSummary = computeGlobalSolvedSummary(getAttempts());
+      host.innerHTML = `<a class="solve-progress-step is-clickable is-arena-pill" href="${escapeHTML(backToListHref())}" title="Back to ${escapeHTML(PROBLEM_TRACK.title)} problems">
+        <span class="arena-track-dot" style="background:${escapeHTML(PROBLEM_TRACK.color || "#e8591c")}"></span>
+        <span>${escapeHTML(PROBLEM_TRACK.title)} · <b>${trackArenaStats.solved}/${trackArenaStats.total}</b> · Total: <b>${globalSummary.totalUniqueSolved}</b> solved</span>
+      </a>`;
+      return;
+    }
+    if (!state) return;
     host.innerHTML = ["watch", "check", "practice"]
       .map((mode, index) => {
         const step = state.steps.find((item) => item.mode === mode);
@@ -686,6 +869,10 @@ function initPractice() {
       });
     });
     $("#lesson-back").addEventListener("click", () => {
+      if (isArenaSession) {
+        window.location.href = backToListHref();
+        return;
+      }
       const step = lessonStep || lessonState.currentStep;
       const query = new URLSearchParams({ topic: topic.id });
       if (step) query.set("step", step.id);
@@ -1007,8 +1194,6 @@ function initPractice() {
       .map((entry) => `<li>${escapeHTML(entry)}</li>`)
       .join("");
 
-    renderCompletionGitHub(item);
-
     const actionsWrap = $(".completion-actions");
     if (actionsWrap) {
       if (hasFollowUpReady) {
@@ -1030,146 +1215,6 @@ function initPractice() {
     $("#completion-overlay").hidden = false;
     document.body.classList.add("completion-open");
     (hasFollowUpReady ? $("#completion-similar") : $("#completion-next"))?.focus({ preventScroll: true });
-  }
-
-  function renderCompletionGitHub(item) {
-    const host = $("#completion-github");
-    if (!host) return;
-    const profile = getProfile() || {};
-    const auth = readGitHubAuth();
-    const hasToken = Boolean(auth?.token);
-    const login = auth?.login || profile?.github?.login || "";
-    const autoPushAllowed = Boolean(hasToken && profile?.github?.autoPush && canFeature("autoPush"));
-
-    host.hidden = false;
-    if (!hasToken && login) {
-      host.innerHTML = `
-        <div class="completion-gh-row">
-          <span class="completion-gh-status">GitHub session expired for @${escapeHTML(login)}.</span>
-          <a class="btn btn-soft btn-sm" href="github.html">${icon("refresh", 13)} Reconnect GitHub</a>
-        </div>`;
-      return;
-    }
-
-    if (!hasToken) {
-      host.innerHTML = `
-        <div class="completion-gh-row">
-          <span class="completion-gh-status">Save solutions and build your animated profile heatmap on GitHub.</span>
-          <a class="btn btn-soft btn-sm" href="github.html">${icon("github", 13)} Push to GitHub</a>
-        </div>`;
-      return;
-    }
-
-    host.innerHTML = `
-      <div class="completion-gh-row">
-        <span class="completion-gh-status" id="completion-gh-status">${autoPushAllowed ? "Auto-pushing solution to GitHub…" : `Ready to push as @${escapeHTML(login)}.`}</span>
-        <button class="btn btn-soft btn-sm" type="button" id="completion-gh-push" ${autoPushAllowed ? "disabled" : ""}>
-          ${icon("github", 13)} <span>Push to GitHub</span>
-        </button>
-      </div>`;
-
-    const statusEl = $("#completion-gh-status");
-    const pushBtn = $("#completion-gh-push");
-    const sourceCode = editor?.getValue() || "";
-
-    const applyResult = (res) => {
-      if (res?.authLost) {
-        host.innerHTML = `
-          <div class="completion-gh-row">
-            <span class="completion-gh-status">GitHub session expired.</span>
-            <a class="btn btn-soft btn-sm" href="github.html">${icon("refresh", 13)} Reconnect GitHub</a>
-          </div>`;
-        return;
-      }
-      if (res?.queued) {
-        if (statusEl) statusEl.textContent = "Offline/rate-limited — saved to GitHub retry queue.";
-        if (pushBtn) pushBtn.disabled = false;
-        return;
-      }
-      if (res?.ok) {
-        const href = res.commitUrl || res.htmlUrl || "";
-        if (statusEl) {
-          statusEl.innerHTML = href
-            ? `${res.skipped ? "Already up to date" : "Pushed to GitHub"} · <a href="${escapeHTML(href)}" target="_blank" rel="noopener">View commit</a>`
-            : "Pushed to GitHub.";
-        }
-        if (pushBtn) {
-          pushBtn.disabled = false;
-          pushBtn.innerHTML = `${icon("check", 13)} <span>${res.skipped ? "Synced" : "Pushed"}</span>`;
-        }
-        return;
-      }
-      if (statusEl) statusEl.textContent = res?.error || "Could not push to GitHub.";
-      if (pushBtn) pushBtn.disabled = false;
-    };
-
-    pushBtn?.addEventListener("click", async () => {
-      pushBtn.disabled = true;
-      if (statusEl) statusEl.textContent = "Pushing solution to GitHub…";
-      const currentProfile = getProfile() || profile;
-      const res = await pushSolvedProblem({
-        problem: item,
-        topic,
-        track: ACTIVE_TRACK,
-        code: sourceCode,
-        language: "python",
-        profile: currentProfile,
-        uid: currentProfile.uid || "",
-        token: auth.token,
-        owner: login,
-        isPrivate: Boolean(currentProfile.github?.privateRepos),
-      });
-      if (res?.lastUpdate) {
-        await saveProfile({
-          github: {
-            ...(getProfile()?.github || {}),
-            lastUpdate: res.lastUpdate,
-          },
-        }).catch(() => {});
-      }
-      applyResult(res);
-    });
-
-    if (autoPushAllowed) {
-      void handleAutoPushAfterSolve({
-        canAutoPush: true,
-        profile,
-        solved: getSolved(),
-        problem: item,
-        topic,
-        track: ACTIVE_TRACK,
-        code: sourceCode,
-        language: "python",
-        trackTitles: [ACTIVE_TRACK.title],
-        activeTrackTitle: ACTIVE_TRACK.title,
-        siteOrigin: window.location.origin,
-        uid: profile.uid || "",
-        token: auth.token,
-      })
-        .then(async (autoRes) => {
-          applyResult(autoRes.fileResult);
-          const nextUpdate = autoRes.lastUpdate || autoRes.fileResult?.lastUpdate || autoRes.profileResult?.lastUpdate;
-          if (autoRes.profileResult?.ok || nextUpdate) {
-            await saveProfile({
-              github: {
-                ...(getProfile()?.github || {}),
-                ...(autoRes.profileResult?.ok
-                  ? {
-                      lastSyncedAt: autoRes.profileResult.lastSyncedAt,
-                      pagesUrl: autoRes.profileResult.pagesUrl,
-                      pagesStatus: autoRes.profileResult.pagesStatus,
-                    }
-                  : {}),
-                ...(nextUpdate ? { lastUpdate: nextUpdate } : {}),
-              },
-            }).catch(() => {});
-          }
-        })
-        .catch(() => {
-          if (statusEl) statusEl.textContent = "Auto-push could not complete right now.";
-          if (pushBtn) pushBtn.disabled = false;
-        });
-    }
   }
 
   function setupSession() {
@@ -1337,9 +1382,10 @@ function initPractice() {
             try {
               await recordSolve(problem, { language: "python", hintsUsed: hintEngine?.used || 0, runtimeMs: firstRun?.durationMs });
               refreshAppHeader("practice");
+              renderSolveProgress(lessonState);
               $("#problem-solved").hidden = false;
               renderDescription();
-              toast("Solved. Your roadmap and streak just moved forward.", "success", 3800);
+              toast(isArenaSession ? "Accepted! Your solved count and streak were updated." : "Solved. Your roadmap and streak just moved forward.", "success", 3800);
             } catch (error) {
               toast("Tests passed, but the solve could not be saved yet.", "warn");
               console.warn(error);
@@ -1353,6 +1399,7 @@ function initPractice() {
         try {
           recordAttempt(problem, { language: "python", runtimeMs: firstRun?.durationMs });
           refreshAppHeader("practice");
+          if (isArenaSession && activeArenaTab === "submission") renderDescription();
         } catch (error) {
           console.warn("EXIOMATE: could not record the attempt.", error);
         }
@@ -1417,6 +1464,18 @@ function initPractice() {
   }
 
   function resolveNextTarget() {
+    if (isArenaSession) {
+      if (neighbours.next) {
+        return {
+          href: problemArenaHref(neighbours.next, { fromPage: fromParam || "practice" }),
+          label: "Next challenge",
+        };
+      }
+      return {
+        href: backToListHref(),
+        label: `All ${PROBLEM_TRACK.title} problems`,
+      };
+    }
     if (lessonStep) {
       const index = lessonState.steps.findIndex((step) => step.id === lessonStep.id);
       const upcoming = index >= 0 ? lessonState.steps[index + 1] : null;
@@ -1433,10 +1492,10 @@ function initPractice() {
         };
       }
     }
-    const follow = nextTopic(ACTIVE_TRACK, topic.id);
+    const follow = nextTopic(PROBLEM_TRACK, topic.id);
     if (follow) {
       const followState = getLessonState(follow);
-      if (isTopicLocked(ACTIVE_TRACK, follow, { state: followState })) {
+      if (isTopicLocked(PROBLEM_TRACK, follow, { state: followState })) {
         return { href: premiumHref(follow), label: "Unlock next module" };
       }
       return {
@@ -1860,6 +1919,10 @@ function initPractice() {
           else row.classList.toggle("is-open");
         });
       });
+    }
+
+    if (isArenaSession && activeArenaTab === "hints") {
+      renderDescription();
     }
   }
 

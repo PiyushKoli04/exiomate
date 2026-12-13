@@ -82,7 +82,6 @@ export const DSA_TRACK = {
   topics,
   problems,
   premiumTopicIds: topics.filter((topic) => topic.level > 8).map((topic) => topic.id),
-  githubRepoName: "exiomate-dsa",
   placementQuestions: [
     {
       question: "Which operation is O(1) on a Python list?",

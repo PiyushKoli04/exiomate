@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -26,17 +26,17 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-  <link rel="modulepreload" href="assets/js/app.js?v=20261211d" />
+  <link rel="modulepreload" href="assets/js/app.js?v=20261213a" />
   <link rel="modulepreload" href="assets/js/utils.js" />
-  <link rel="modulepreload" href="firebase/auth.js?v=20261211d" />
-  <link rel="modulepreload" href="firebase/firestore.js?v=20261211d" />
+  <link rel="modulepreload" href="firebase/auth.js?v=20261213a" />
+  <link rel="modulepreload" href="firebase/firestore.js?v=20261213a" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" />
-  <link rel="stylesheet" href="assets/css/base.css?v=20261211d" />
-  <link rel="stylesheet" href="assets/css/pages.css?v=20261211d" />
-  <link rel="stylesheet" href="assets/css/components.css?v=20261211d" />
-  <script src="assets/js/boot.js?v=20261211d"></script>
+  <link rel="stylesheet" href="assets/css/base.css?v=20261213a" />
+  <link rel="stylesheet" href="assets/css/pages.css?v=20261213a" />
+  <link rel="stylesheet" href="assets/css/components.css?v=20261213a" />
+  <script src="assets/js/boot.js?v=20261213a"></script>
 </head>
 
 <body class="onboarding-view">
@@ -46,13 +46,13 @@
       <div class="onboarding-shell">
         <header class="onboarding-head">
           <span class="eyebrow">Set up your path</span>
-          <h1>Four short questions, one clear next step.</h1>
+          <h1>Three short questions, one clear next step.</h1>
           <p>You can change any of this later in Settings. Your answers only choose what to show first.</p>
         </header>
 
         <div class="onboarding-progress">
           <div class="progress-track"><div class="progress-fill" id="onboarding-progress-fill" style="width:0%"></div></div>
-          <span id="onboarding-progress-label">Goal · 1 of 4</span>
+          <span id="onboarding-progress-label">Goal · 1 of 3</span>
         </div>
 
         <section class="onboarding-step" data-onboarding-step="goal" aria-labelledby="onboarding-goal-title">
@@ -77,26 +77,18 @@
           <div class="onboarding-choice-grid is-row" id="onboarding-times" role="radiogroup" aria-label="Daily minutes"></div>
         </section>
 
-        <section class="onboarding-step" data-onboarding-step="github" aria-labelledby="onboarding-github-title" hidden>
-          <span class="onboarding-step-kicker">Step 4 · GitHub <span class="chip">optional</span></span>
-          <h2 id="onboarding-github-title">Show your daily work on GitHub.</h2>
-          <p class="onboarding-help">Finished lessons can be pushed to one repository per course, plus an animated stats README on your GitHub profile.</p>
-          <div id="onboarding-github-host"></div>
-          <p class="onboarding-note" id="onboarding-github-note">Connect in four quick taps or skip now and configure later on the GitHub page.</p>
-        </section>
-
         <footer class="onboarding-bar">
           <button class="btn btn-ghost" type="button" id="onboarding-back">Back</button>
           <div class="onboarding-bar-mid">
             <button class="btn-link" type="button" id="onboarding-skip">Skip</button>
-            <span id="onboarding-step-status">Step 1 of 4</span>
+            <span id="onboarding-step-status">Step 1 of 3</span>
           </div>
           <button class="btn btn-primary" type="button" id="onboarding-continue">Continue</button>
         </footer>
       </div>
     </main>
   </div>
-  <script type="module" src="assets/js/pages/onboarding.js?v=20261211d"></script>
+  <script type="module" src="assets/js/pages/onboarding.js?v=20261213a"></script>
 </body>
 
 </html>

@@ -1,7 +1,6 @@
-﻿import { initAppPage } from "../app.js?v=20261211d";
+import { initAppPage } from "../app.js?v=20261213a";
 import { getTrack } from "../../../data/catalog.js";
-import { saveProfile } from "../../../firebase/firestore.js?v=20261211d";
-import { mountGitHubCard } from "../github-ui.js?v=20261211d";
+import { saveProfile } from "../../../firebase/firestore.js?v=20261213a";
 import { setSelectedTrackId } from "../track-context.js";
 import { $, $$, escapeHTML, getParam, icon, toast } from "../utils.js";
 
@@ -24,7 +23,7 @@ const MINUTES = [
   { id: 60, label: "60 min", note: "Deep practice" },
 ];
 
-const STEP_ORDER = ["goal", "level", "time", "github"];
+const STEP_ORDER = ["goal", "level", "time"];
 
 const boot = await initAppPage({ active: "tracks", skipOnboarding: true });
 if (boot) {
@@ -143,7 +142,7 @@ function initOnboarding(boot) {
     });
     const percent = Math.round(((stepIndex + (quiz && !quiz.done ? 0.45 : 1)) / STEP_ORDER.length) * 100);
     $("#onboarding-progress-fill").style.width = `${Math.min(100, percent)}%`;
-    $("#onboarding-progress-label").textContent = `${current === "goal" ? "Goal" : current === "level" ? "Level" : current === "time" ? "Time" : "GitHub"} · ${stepIndex + 1} of ${STEP_ORDER.length}`;
+    $("#onboarding-progress-label").textContent = `${current === "goal" ? "Goal" : current === "level" ? "Level" : "Time"} · ${stepIndex + 1} of ${STEP_ORDER.length}`;
     $("#onboarding-step-status").textContent = quiz ? "Placement check" : `Step ${stepIndex + 1} of ${STEP_ORDER.length}`;
     $("#onboarding-back").disabled = stepIndex === 0 && !quiz;
     updateButtons();
@@ -160,8 +159,10 @@ function initOnboarding(boot) {
       if (level === "confident" && selectedTrackIds().length > 0) label = quiz ? "Next question" : "Start placement";
       if (quiz) enabled = true;
     }
-    if (current === "time") enabled = dailyMinutes > 0;
-    if (current === "github") label = "Finish setup";
+    if (current === "time") {
+      enabled = dailyMinutes > 0;
+      label = "Finish setup";
+    }
     if (quiz && !quiz.done) label = "Next question";
     if (quiz?.done) label = "Continue";
     button.disabled = saving || !enabled;
@@ -378,19 +379,4 @@ function initOnboarding(boot) {
     stepIndex += 1;
     paintStep();
   });
-
-  const ghHost = $("#onboarding-github-host");
-  if (ghHost) {
-    mountGitHubCard(ghHost, {
-      profile,
-      demo: Boolean(boot?.demo),
-      compact: true,
-      onConnected: (auth) => {
-        const note = $("#onboarding-github-note");
-        if (note && auth?.login) {
-          note.textContent = `Connected as @${auth.login}. Tokens stay in your browser only — tap Finish setup whenever ready.`;
-        }
-      },
-    });
-  }
 }

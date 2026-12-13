@@ -861,7 +861,6 @@ export const CYBERSECURITY_TRACK = prepareTrack({
   topics,
   problems,
   freeLevels: 2,
-  githubRepoName: "exiomate-cybersecurity",
   placementQuestions: [
     {
       question: "What does the 'C' in the CIA triad stand for?",

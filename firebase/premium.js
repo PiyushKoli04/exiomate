@@ -1,6 +1,6 @@
-﻿import { PREMIUM_CONFIG } from "./premium-config.js?v=20261211d";
-import { isDemoMode } from "./firebase-config.js?v=20261211d";
-import { getActiveUser, getProfile, loadFirestore } from "./firestore.js?v=20261211d";
+import { PREMIUM_CONFIG } from "./premium-config.js?v=20261213a";
+import { isDemoMode } from "./firebase-config.js?v=20261213a";
+import { getActiveUser, getProfile, loadFirestore } from "./firestore.js?v=20261213a";
 
 const CACHE_PREFIX = "algoverse:entitlement:";
 const TEST_ENTITLEMENT_PREFIX = "algoverse:test-entitlement:";
@@ -226,9 +226,7 @@ export function openUpgradeSheet({ feature = "", topicId = "", onUnlocked = null
   overlay.setAttribute("aria-labelledby", "upgrade-sheet-title");
 
   const featureName =
-    feature === "autoPush"
-      ? "Auto-push to GitHub"
-      : feature === "premiumModules"
+    feature === "premiumModules"
       ? "Premium modules & capstones"
       : "EXIOMATE Pro";
 
@@ -243,11 +241,7 @@ export function openUpgradeSheet({ feature = "", topicId = "", onUnlocked = null
       <div class="modal-body upgrade-sheet-body">
         <h2 id="upgrade-sheet-title">${featureName} is a Pro feature</h2>
         <p class="upgrade-sheet-copy">
-          ${
-            feature === "autoPush"
-              ? "Manual Push to GitHub is free for every learner. Auto-push commits solved code and updates your animated profile heatmap automatically after each solve."
-              : "Unlock advanced modules, auto-push to GitHub, review queue, mock interviews, and verified track certificates."
-          }
+          Unlock advanced modules, review queue, mock interviews, and verified track certificates.
         </p>
         <form class="upgrade-sheet-form" data-upgrade-form novalidate>
           <input class="input" type="text" data-upgrade-code maxlength="24" autocomplete="off" placeholder="ALGO-XXXX-XXXX-XXXX" aria-label="Redeem code" />

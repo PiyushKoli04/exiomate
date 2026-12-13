@@ -1,4 +1,4 @@
-﻿import { getCachedUser, getCurrentUser } from "../../../firebase/auth.js?v=20261211d";
+import { getCachedUser, getCurrentUser } from "../../../firebase/auth.js?v=20261213a";
 import { icon, initTheme } from "../utils.js";
 
 initTheme();

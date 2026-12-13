@@ -1,4 +1,4 @@
-import { getTracks, getTrack, getTopic, getProblem, getProblemsForTopic } from "./data/catalog.js";
+import { getTracks, getTrack, getTopic, getProblem, getProblemsForTopic, getArenaProblems } from "./data/catalog.js";
 import { getIllustration, getIllustrationTopicIds, ILLUSTRATION_TEMPLATES } from "./data/illustrations/index.js";
 import { renderTopicIllustration } from "./assets/js/illustrations/render-illustration.js";
 import { executePython, deepEqual, unorderedEqual } from "./core/interpreter.js";
@@ -7,7 +7,7 @@ const tracks = getTracks();
 const catalogFailures = [];
 const requiredTrackFields = [
   "id", "title", "tagline", "color", "icon", "language", "runtime",
-  "levels", "topics", "problems", "premiumTopicIds", "githubRepoName",
+  "levels", "topics", "problems", "premiumTopicIds",
 ];
 
 for (const track of tracks) {
@@ -303,6 +303,23 @@ for (const track of tracks) {
 }
 console.log(`Demos: ${demoPass}/${demoTotal} passed`);
 
+const arenaProblems = getArenaProblems();
+let arenaPass = 0;
+let arenaFail = 0;
+for (const problem of arenaProblems) {
+  if (!getProblem(problem.id)) {
+    console.log(`ARENA CATALOG FAIL missing ${problem.id}`);
+    arenaFail++;
+    continue;
+  }
+  if (runProblemCase(`arena/${problem.track}/${problem.id}`, problem)) {
+    arenaPass++;
+  } else {
+    arenaFail++;
+  }
+}
+console.log(`Arena Problems: ${arenaPass}/${arenaProblems.length} passed`);
+
 const EXPECTED_PYTHON_SYLLABUS = {
   1: ["What is programming?", "Introduction to Python", "Applications of Python", "Python interpreter", "IDE and development environment", "Writing and running Python programs", "Python syntax", "Indentation", "Comments", "First Python program", "Understanding code execution"],
   2: ["What are variables?", "Creating variables", "Variable naming conventions", "Assignment operator", "Reassignment", "Multiple variable assignment", "Assigning the same value to multiple variables", "Swapping variables", "Variable references", "Understanding variable storage"],
@@ -356,6 +373,6 @@ if (!pyTrack || (pyTrack.levels || []).length !== 20 || (pyTrack.stages || []).l
 }
 for (const gap of syllabusFailures) console.log(`SYLLABUS FAIL ${gap}`);
 
-if (catalogFailures.length || illustrationFailures.length || syllabusFailures.length || fail || featurePass !== featureChecks.length || demoPass !== demoTotal) {
+if (catalogFailures.length || illustrationFailures.length || syllabusFailures.length || fail || arenaFail || featurePass !== featureChecks.length || demoPass !== demoTotal) {
   process.exitCode = 1;
 }

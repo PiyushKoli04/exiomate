@@ -1,12 +1,12 @@
-﻿import { initAppPage } from "../app.js?v=20261211d";
+import { initAppPage } from "../app.js?v=20261213a";
 import { getTopic } from "../../../data/catalog.js";
 import {
   activateTestEntitlement,
   clearTestEntitlement,
   getEntitlement,
   isValidCodeSyntax,
-} from "../../../firebase/premium.js?v=20261211d";
-import { PREMIUM_CONFIG } from "../../../firebase/premium-config.js?v=20261211d";
+} from "../../../firebase/premium.js?v=20261213a";
+import { PREMIUM_CONFIG } from "../../../firebase/premium-config.js?v=20261213a";
 import { activeTrack } from "../track-context.js";
 import { $, escapeHTML, getParam, icon, toast } from "../utils.js";
 
@@ -24,7 +24,7 @@ async function initPremium() {
   const track = activeTrack();
   if (topic) {
     $("#premium-title").textContent = `${topic.title} is a premium module.`;
-    $("#premium-lead").innerHTML = `You are previewing <b>${escapeHTML(track.title)}</b>. Unlock premium to open advanced modules, GitHub auto-push, and interview tools.`;
+    $("#premium-lead").innerHTML = `You are previewing <b>${escapeHTML(track.title)}</b>. Unlock premium to open advanced modules, review tools, and interview practice.`;
   }
   const chip = $("#premium-topic-chip");
   chip.textContent = topic ? `${track.title} · Level ${topic.level}` : `${track.title} · free path open`;
@@ -42,7 +42,7 @@ async function initPremium() {
     if (testBtn) testBtn.hidden = active || PREMIUM_CONFIG.mode !== "test";
     if (revokeBtn) revokeBtn.hidden = !active || ent?.source !== "test";
     if (active) {
-      status.textContent = `${ent.label || "PRO"} active (${ent.source}) — Auto-push to GitHub and Pro modules are unlocked on this device.`;
+      status.textContent = `${ent.label || "PRO"} active (${ent.source}) — Pro modules and tools are unlocked on this device.`;
       status.className = "premium-note is-mint";
     } else if (!status.textContent) {
       status.textContent =

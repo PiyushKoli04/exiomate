@@ -21,7 +21,6 @@ export const PYTHON_TRACK = prepareTrack({
   topics: PYTHON_TOPICS,
   problems: PYTHON_PROBLEMS,
   freeLevels: 10,
-  githubRepoName: "exiomate-python",
   placementQuestions: [
     {
       question: "What does `len([1, 2, 3])` return?",

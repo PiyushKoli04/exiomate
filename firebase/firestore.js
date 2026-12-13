@@ -1,6 +1,6 @@
-import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js?v=20261211d";
-import { loadFirebase } from "./auth.js?v=20261211d";
-import { getTrack } from "../data/catalog.js";
+import { FIREBASE_VERSION, isDemoMode } from "./firebase-config.js?v=20261213a";
+import { loadFirebase } from "./auth.js?v=20261213a";
+import { getArenaProblems, getTrack } from "../data/catalog.js";
 
 const STORE_PREFIX = "algoverse:store:";
 const QUEUE_PREFIX = "algoverse:queue:";
@@ -92,7 +92,6 @@ function emptyProfile(user) {
     companionHints: 0,
     lessonProgress: {},
     onboarding: null,
-    github: null,
     trackStats: {},
   };
 }
@@ -118,61 +117,6 @@ export function sanitizeOnboarding(value) {
     dailyMinutes: DAILY_MINUTES.includes(Number(value.dailyMinutes)) ? Number(value.dailyMinutes) : 30,
     placement: value.placement && typeof value.placement === "object" && !Array.isArray(value.placement) ? value.placement : {},
     completedAt: value.completedAt ? String(value.completedAt).slice(0, 40) : null,
-  };
-}
-
-export function sanitizeGithub(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const sanitizeRepoMap = (source) => {
-    const clean = {};
-    for (const [trackId, repo] of Object.entries(source || {}).slice(0, 16)) {
-      if (!/^[a-z][a-z0-9-]{0,31}$/.test(trackId)) continue;
-      if (typeof repo === "string" && repo.trim()) clean[trackId] = repo.trim().slice(0, 100);
-    }
-    return clean;
-  };
-  const repoByTrack = sanitizeRepoMap(value.progressRepoByTrack || value.repoByTrack);
-  const login = typeof value.login === "string" ? value.login.trim().slice(0, 39) : "";
-  const profileRepo = typeof value.profileRepo === "string" ? value.profileRepo.trim().slice(0, 100) : "";
-  const defaultBranch = typeof value.defaultBranch === "string" ? value.defaultBranch.trim().slice(0, 64) : "";
-  const avatarUrl =
-    typeof value.avatarUrl === "string" && /^https:\/\//i.test(value.avatarUrl.trim())
-      ? value.avatarUrl.trim().slice(0, 250)
-      : "";
-  const pagesUrl =
-    typeof value.pagesUrl === "string" && /^https:\/\//i.test(value.pagesUrl.trim())
-      ? value.pagesUrl.trim().slice(0, 250)
-      : "";
-  const pagesStatus = typeof value.pagesStatus === "string" ? value.pagesStatus.trim().slice(0, 32) : "";
-  const lastSyncedAt = value.lastSyncedAt ? String(value.lastSyncedAt).slice(0, 40) : null;
-  const rawLastUpdate = value.lastUpdate;
-  const rawUpdateUrl = typeof rawLastUpdate?.url === "string" ? rawLastUpdate.url.trim() : "";
-  const lastUpdate =
-    rawLastUpdate && typeof rawLastUpdate === "object" && !Array.isArray(rawLastUpdate) && rawLastUpdate.title
-      ? {
-          kind: String(rawLastUpdate.kind || "sync").trim().slice(0, 24),
-          title: String(rawLastUpdate.title || "").trim().slice(0, 140),
-          repo: String(rawLastUpdate.repo || "").trim().slice(0, 120),
-          path: String(rawLastUpdate.path || "").trim().slice(0, 160),
-          url: /^https:\/\//i.test(rawUpdateUrl) ? rawUpdateUrl.slice(0, 250) : "",
-          status: String(rawLastUpdate.status || "pushed").trim().slice(0, 24),
-          at: rawLastUpdate.at ? String(rawLastUpdate.at).slice(0, 40) : null,
-        }
-      : null;
-  // Tokens are strictly forbidden on Firestore profiles — keep non-secret metadata only.
-  return {
-    login,
-    ...(avatarUrl ? { avatarUrl } : {}),
-    ...(profileRepo ? { profileRepo } : {}),
-    ...(defaultBranch ? { defaultBranch } : {}),
-    progressRepoByTrack: repoByTrack,
-    repoByTrack,
-    autoPush: value.autoPush === true,
-    privateRepos: value.privateRepos === true,
-    ...(pagesUrl ? { pagesUrl } : {}),
-    ...(pagesStatus ? { pagesStatus } : {}),
-    lastSyncedAt,
-    ...(lastUpdate ? { lastUpdate } : {}),
   };
 }
 
@@ -249,7 +193,6 @@ function normalizeStore(uid, raw) {
     solvedByDifficulty: { easy: 0, medium: 0, hard: 0, ...(profile.solvedByDifficulty || {}) },
     lessonProgress: sanitizeLessonProgress(profile.lessonProgress),
     onboarding: sanitizeOnboarding(profile.onboarding),
-    github: sanitizeGithub(profile.github),
     trackStats: profile.trackStats && typeof profile.trackStats === "object" && !Array.isArray(profile.trackStats)
       ? { ...profile.trackStats }
       : {},
@@ -715,11 +658,10 @@ export async function loadUserData(user) {
 
 export async function saveProfile(partial = {}) {
   if (!active.store) throw new Error("You are signed out.");
-  const allowed = ["displayName", "bio", "public", "companionHints", "lessonProgress", "onboarding", "github"];
+  const allowed = ["displayName", "bio", "public", "companionHints", "lessonProgress", "onboarding"];
   for (const key of allowed) {
     if (key in partial) {
       if (key === "onboarding") active.store.profile.onboarding = sanitizeOnboarding(partial.onboarding);
-      else if (key === "github") active.store.profile.github = sanitizeGithub(partial.github);
       else active.store.profile[key] = partial[key];
     }
   }
@@ -996,21 +938,30 @@ export function refreshTrackStats(trackId = "dsa") {
   if (!active.store) return null;
   const track = getTrack(trackId);
   if (!track) return null;
+  const syllabusMap = new Map(track.problems.map((item) => [item.id, item]));
+  const arenaMap = new Map(getArenaProblems(trackId).map((item) => [item.id, item]));
   const byDifficulty = { easy: 0, medium: 0, hard: 0 };
   let solved = 0;
+  let syllabusSolved = 0;
+  let arenaSolved = 0;
   for (const record of Object.values(active.store.solved)) {
     if (!isSolvedRecord(record)) continue;
-    const problem = track.problems.find((item) => item.id === record.problemId);
+    const problem = arenaMap.get(record.problemId) || syllabusMap.get(record.problemId);
     if (!problem) continue;
     solved += 1;
+    if (arenaMap.has(record.problemId)) arenaSolved += 1;
+    else syllabusSolved += 1;
     const difficulty = String(problem.difficulty || "easy").toLowerCase();
     if (difficulty in byDifficulty) byDifficulty[difficulty] += 1;
   }
+  const totalCatalog = track.problems.length + arenaMap.size;
   const stats = {
     solved,
+    syllabusSolved,
+    arenaSolved,
     byDifficulty,
     lastActiveAt: new Date().toISOString(),
-    percent: track.problems.length ? Math.round((solved / track.problems.length) * 100) : 0,
+    percent: totalCatalog ? Math.round((solved / totalCatalog) * 100) : 0,
   };
   active.store.profile.trackStats = { ...(active.store.profile.trackStats || {}), [trackId]: stats };
   return stats;
