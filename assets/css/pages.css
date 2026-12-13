@@ -8030,8 +8030,8 @@ body.practice-hub-mode #practice-solver-root {
   display: none !important;
 }
 
-body:not(.practice-hub-mode) #app-header,
-body:not(.practice-hub-mode) #practice-hub-mount {
+body.practice-view:not(.practice-hub-mode) #app-header,
+body.practice-view:not(.practice-hub-mode) #practice-hub-mount {
   display: none !important;
 }
 
